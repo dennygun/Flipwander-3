@@ -1,4 +1,4 @@
-name: Test and deploy FlipWander 2.1
+name: Test and deploy FlipWander 3
 on:
   push:
   workflow_dispatch:

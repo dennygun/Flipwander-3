@@ -1,4 +1,4 @@
-# FlipWander 2.1
+# FlipWander 3
 
 A travel planner that becomes a logbook: the plan in pencil, what really happened in ink next to it. It runs in the browser as a static site, works offline, and syncs through your own Google account.
 
@@ -23,7 +23,7 @@ Log entries, times and expenses sync with the journey. Log photos stay on the de
 
 Set up once: make the repository public (GitHub Pages needs a paid plan for private ones), choose Settings, Pages, Source: GitHub Actions, then run the workflow from the Actions tab. While the repository is private, only the tests run.
 
-FlipWander 2.0 at the same `github.io` address uses the same saved journeys, so use one of the two for editing.
+FlipWander 2.0 and 2.1 at the same `github.io` address use the same saved journeys and the same cloud account, so use only one of them for editing. Their offline files are kept apart by the cache name in `sw.js`.
 
 A push to `main` runs the tests and publishes to GitHub Pages (`.github/workflows/pages.yml`). `scripts/stamp.mjs` gives each release a version and tells the service worker which files to store.
 

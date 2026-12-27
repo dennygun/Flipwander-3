@@ -3,19 +3,18 @@
 
 const VERSION = "dev";
 const FILES = [];
-const APP = "fw-app-" + VERSION, TILES = "fw-tiles", MAX_TILES = 500;
+// Caches are shared by every site on the same address, and FlipWander 2.1 clears all names that start with "fw-app-".
+const PREFIX = "fw3-app-", APP = PREFIX + VERSION, TILES = "fw-tiles", MAX_TILES = 500;
 const INDEX = new URL("./", self.registration.scope).href;
 
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(APP);
   // All or nothing: a half-stored version would mix old and new files.
   await cache.addAll([INDEX, ...FILES].map(url => new Request(url, { cache: "reload" })));
-  // Versions before this one stored no app files, so they can be replaced at once. Later ones wait until you tap Update.
-  if ((await caches.keys()).some(n => n.startsWith("fw-app-shell-"))) await self.skipWaiting();
 })()));
 
 self.addEventListener("activate", event => event.waitUntil((async () => {
-  for (const name of await caches.keys()) if (/^fw-app-/.test(name) && name !== APP) await caches.delete(name);
+  for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== APP) await caches.delete(name);
   await self.clients.claim();
 })()));
 

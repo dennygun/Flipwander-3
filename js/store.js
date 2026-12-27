@@ -217,7 +217,7 @@ function onSignedIn(user) {
     const extra = carry.filter(t => !findTrip(t.id));
     state.trips = extra.concat(state.trips);
     sync.keepIds = extra.map(t => t.id);
-    if (own) applyPosition(own.position);
+    if (own) { applyPosition(own.position); returnToToday(); }
     clampPosition();
     if (state.trips.length) { const t = savedAt; if (persist()) store.remove("guest"); savedAt = own ? t : ""; }
   } else state.user = next;

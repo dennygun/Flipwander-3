@@ -3,7 +3,7 @@
 
 try { loadInitialState(); } catch (e) { console.error(e); reportError(e); }
 try { history.replaceState(position(), ""); } catch (e) {}
-if (state.activeView === "today" && activeTrip()) { const i = FW.logDayIndex(activeTrip()); if (i >= 0) state.activeDayIndex = i; }
+returnToToday();
 render();
 openSharedLink();
 // The home screen shortcut goes straight to the writing line.

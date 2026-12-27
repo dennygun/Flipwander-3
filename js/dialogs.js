@@ -297,7 +297,7 @@ async function findCover(tripId) {
 // ------------------------------------------------------------------ expenses
 function openExpenseForm(e = null) {
   const trip = activeTrip(), people = trip.collaborators, cur = e && e.originalCurrency || store.get("last_currency") || trip.currency, split = e && e.splitWith && e.splitWith.length ? e.splitWith : people;
-  const m = FW.tripMoments(trip), date = e ? e.date || "" : m.status === "active" ? FW.localIso(new Date()) : m.status === "complete" ? FW.dayIso(trip, trip.days.length - 1) : FW.localIso(new Date());
+  const m = FW.tripMoments(trip), date = e ? e.date || "" : liveDay(trip) >= 0 ? FW.dayIso(trip, liveDay(trip)) : m.status === "complete" ? FW.dayIso(trip, trip.days.length - 1) : FW.localIso(new Date());
   const d = openDialog({
     title: e ? "Edit expense" : "Add expense", guard: true, body: h`<form data-submit="save-expense" class="form"><div class="amount-row"><select name="currency" aria-label="Currency" data-change="convert">${currencyOptions(e ? cur : FW.CURRENCIES[cur] ? cur : trip.currency)}</select><input name="amount" type="number" step="any" min="0" inputmode="decimal" required placeholder="0" aria-label="Amount" data-input="convert" data-autofocus value="${e ? e.originalAmount || e.amount : ""}"></div><p class="small muted" id="converted"></p>
       ${field("What for", h`<input name="title" required maxlength="120" value="${e ? e.title : ""}" placeholder="e.g. Ramen at Canal City">`)}

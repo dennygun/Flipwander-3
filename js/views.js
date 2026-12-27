@@ -19,6 +19,7 @@ function render() {
   const theme = prefs.theme === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : prefs.theme;
   document.documentElement.dataset.theme = theme;
   document.body.dataset.view = state.activeView;
+  if (trip) { const live = liveDay(trip), shown = state.activeView === "map" ? state.mapScope : state.activeDayIndex; if (clockTrip !== trip.id || shown === live || shown !== clockDay) { clockDay = live; clockTrip = trip.id; } }
   $('meta[name="theme-color"]').content = theme === "dark" ? "#161b18" : "#f8fbf5";
   document.title = trip && state.activeView !== "home" ? trip.title + " · FlipWander" : "FlipWander";
   $("#top").hidden = false; $("#bottom").hidden = !trip;
@@ -53,7 +54,7 @@ function renderSyncStatus() {
 const heading = (eyebrow, title, extra = "", aside = "") => h`<header class="page-head"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>${extra && h`<p class="muted">${extra}</p>`}</div>${aside && h`<div class="page-tools">${aside}</div>`}</header>`;
 const dayTabs = (trip, active, act, all = false) => h`<div class="tabs-scroll" role="tablist" aria-label="Days">
   ${all && h`<button type="button" role="tab" class="day-tab" data-act="${act}" data-day="all" aria-selected="${String(active === "all")}"><b>All days</b><span>${trip.days.length} days</span></button>`}
-  ${trip.days.map((d, i) => h`<button type="button" role="tab" class="day-tab" data-act="${act}" data-day="${i}" aria-selected="${String(i === active)}"><b>Day ${i + 1}</b><span>${FW.formatDate(FW.dayIso(trip, i), { weekday: "short", day: "numeric", month: "short" }) || d.title}</span></button>`)}</div>`;
+  ${trip.days.map((d, i) => h`<button type="button" role="tab" class="day-tab" data-act="${act}" data-day="${i}" aria-selected="${String(i === active)}"><b>Day ${i + 1}</b><span>${i === liveDay(trip) ? "Today" : FW.formatDate(FW.dayIso(trip, i), { weekday: "short", day: "numeric", month: "short" }) || d.title}</span></button>`)}</div>`;
 function revealTab(view) { const t = $('.day-tab[aria-selected="true"]', view); if (t) t.parentElement.scrollLeft = t.offsetLeft - t.parentElement.clientWidth / 2 + t.offsetWidth / 2; }
 
 // ------------------------------------------------------------------ journeys
@@ -70,6 +71,16 @@ function momentRows(m) {
 }
 /** The day being travelled now, the same one the Log shows, or -1. */
 const liveDay = trip => { const i = FW.logDayIndex(trip), m = i < 0 && FW.tripMoments(trip); return m && m.status === "active" ? m.dayIndex : i; };
+/** The one rule for which day a screen opens on: today while travelling, otherwise the first day. The book opens on its cover. */
+function startingDay(trip, view) {
+  const live = liveDay(trip);
+  return { activeDayIndex: view === "flip" ? -1 : Math.max(0, live), mapScope: live >= 0 ? live : "all", bookPageIndex: 0 };
+}
+/** Screens left open or saved on an earlier day start on today. */
+function returnToToday() {
+  const trip = activeTrip();
+  if (trip && liveDay(trip) >= 0 && ["today", "edit", "map"].includes(state.activeView)) Object.assign(state, startingDay(trip, state.activeView));
+}
 /** Today's places in order, with the ones around the next stop when there are more than six. */
 function dayTiles(trip, r) {
   const at = Math.max(0, r.rows.indexOf(r.current || r.next)), from = Math.max(0, Math.min(at - 1, r.rows.length - 6)), rows = r.rows.slice(from, from + 6);
@@ -104,17 +115,18 @@ function renderHome(view) {
     ${group("Past journeys", rest.filter(x => x.m.status === "complete"))}`.s;
 }
 /** Follows the clock: a new day, or the next stop, shows up without reopening the app. */
-let homeSign = "", logShown = -1;
+let homeSign = "", clockDay = -1, clockTrip = "";
 const todaySign = () => state.trips.map(t => { const i = liveDay(t), r = i >= 0 && FW.dayRecord(t, i); return r ? [t.id, i, r.current && r.current.stop.id, r.next && r.next.stop.id, r.next && r.next.est] : [t.id, FW.tripMoments(t).daysUntil]; }).join("|");
 function followClock() {
   const trip = activeTrip();
   if (document.hidden || !trip) return;
   if (state.activeView === "home" && todaySign() !== homeSign) return renderWhenIdle();
-  if (state.activeView !== "today") return;
-  const live = FW.logDayIndex(trip);
-  // Someone reading an older page stays there. Someone on today's page moves on with the day.
-  if (live > 0 && live !== logShown && state.activeDayIndex === logShown && !typing()) { state.activeDayIndex = live; syncHistory(); savePosition(); }
-  renderWhenIdle();
+  if (!["today", "edit", "map"].includes(state.activeView)) return;
+  const live = liveDay(trip), shown = state.activeView === "map" ? state.mapScope : state.activeDayIndex;
+  // Someone looking at another day stays there. Someone on today's page moves on with the day.
+  const moved = live >= 0 && live !== clockDay && shown === clockDay && !typing() && !openDialogs.length;
+  if (moved) { returnToToday(); syncHistory(); savePosition(); }
+  if (moved || state.activeView === "today") renderWhenIdle();
 }
 setInterval(followClock, 60000);
 document.addEventListener("visibilitychange", followClock);
@@ -127,17 +139,14 @@ function renderWelcome(view) {
 }
 on({
   go: el => {
-    const v = el.dataset.view, patch = { activeView: v, flipDirection: "none" };
-    if (v === "flip") Object.assign(patch, { activeDayIndex: -1, bookPageIndex: 0 });
-    if (["edit", "map"].includes(v) && state.activeDayIndex < 0) {
-      const m = activeTrip() && FW.tripMoments(activeTrip());
-      if (v === "edit") patch.activeDayIndex = m && m.status === "active" ? m.dayIndex : 0;
-    }
-    if (v === "today") patch.activeDayIndex = Math.max(0, FW.logDayIndex(activeTrip()));
-    go(patch);
+    const v = el.dataset.view, from = state.activeView, trip = activeTrip();
+    // Going back and forth between Plan and Map keeps the day you are working on. Tapping the same tab again returns to today.
+    const keep = ["edit", "map"].includes(v) && ["edit", "map"].includes(from) && v !== from && state.activeDayIndex >= 0;
+    const carry = { mapScope: trip && liveDay(trip) >= 0 ? state.activeDayIndex : "all" };
+    go({ activeView: v, flipDirection: "none", ...(!trip ? {} : keep ? carry : startingDay(trip, v)) });
   },
-  "open-trip": el => { const v = el.dataset.view || "flip", m = FW.tripMoments(findTrip(el.dataset.trip)); go({ activeTripId: el.dataset.trip, activeView: v, activeDayIndex: v === "flip" ? -1 : v === "today" ? Math.max(0, FW.logDayIndex(findTrip(el.dataset.trip))) : m.status === "active" ? m.dayIndex : 0, bookPageIndex: 0, mapScope: "all" }); },
-  "pick-trip": el => go({ activeTripId: el.value, activeDayIndex: state.activeView === "flip" ? -1 : Math.max(0, FW.logDayIndex(findTrip(el.value))), bookPageIndex: 0, mapScope: "all" }),
+  "open-trip": el => { const v = el.dataset.view || "flip"; go({ activeTripId: el.dataset.trip, activeView: v, ...startingDay(findTrip(el.dataset.trip), v) }); },
+  "pick-trip": el => go({ activeTripId: el.value, ...startingDay(findTrip(el.value), state.activeView) }),
   "open-stop": el => { if (el.dataset.trip) { state.activeTripId = el.dataset.trip; } openStop(el.dataset.stop); },
   sample: () => { const t = sampleTrip(); state.trips.unshift(t); saveState(); go({ activeTripId: t.id, activeView: "today", activeDayIndex: 0, bookPageIndex: 0 }); }
 });

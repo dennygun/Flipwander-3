@@ -155,6 +155,9 @@ small, .small { font-size: 13.500px; }
 /* ---------------------------------------------------------------- journeys */
 .lead { background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; box-shadow: var(--shadow); }
 .lead-photo { display: block; width: 100%; aspect-ratio: 16 / 10; }
+.today-tile { position: relative; min-width: 0; min-height: 0; overflow: hidden; color: #f8fbf5; } .today-tile .photo { position: absolute; inset: 0; } .today-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(16 23 19 / .1), rgb(16 23 19 / .85)); }
+.today-tile > span:last-child { position: absolute; z-index: 1; left: 10px; right: 8px; bottom: 8px; display: grid; } .today-tile b { font: 700 14.500px/1.200 var(--sans); font-stretch: 88%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .today-tile small { color: inherit; font-weight: 600; font-variant-numeric: tabular-nums; } .today-tile small .ic { width: 14px; height: 14px; vertical-align: -2px; stroke-width: 3; }
+.lead-photo.m5 .today-tile:first-child { grid-row: span 2; } .lead-photo.m3 .today-tile:first-child { grid-row: span 2; } .lead-photo.mosaic { display: grid; height: auto; aspect-ratio: 4 / 3; } .lead-photo > .photo { height: 100%; }
 .lead-body { padding: 20px; display: grid; gap: 12px; justify-items: start; align-content: center; }
 .lead-body h2 { font-size: clamp(26px, 6vw, 36px); }
 .moments { display: grid; gap: 8px; width: 100%; } .moments:empty { display: none; }
@@ -321,6 +324,7 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
 .ic.g { stroke: none; }
 
 /* ---------------------------------------------------------------- wider screens */
+@media (max-width: 719px) { .lead-photo.mosaic.m5 { grid-template: 1fr 1fr / repeat(6, 1fr); } .lead-photo.m5 .today-tile { grid-column: span 2; } .lead-photo.m5 .today-tile:nth-child(-n+2) { grid-row: auto; grid-column: span 3; } }
 @media (max-width: 359px) { .masthead i { display: none; } .grid2 { grid-template-columns: minmax(0, 1fr); } .bottom button { font-size: 10.500px; } }
 @media (min-width: 720px) {
   :root { --pad: 28px; }
@@ -328,7 +332,7 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
   .top:has(.trip-select:not([hidden])) .brand span { display: inline; }
   .top .trip-select { flex: 0 1 340px; margin-right: auto; }
   .sync span { display: inline; }
-  .lead { display: grid; grid-template-columns: 1.150fr 1fr; } .lead-photo { aspect-ratio: auto; height: 100%; min-height: 380px; } .lead-body { padding: 30px; }
+  .lead { display: grid; grid-template-columns: 1.150fr 1fr; } .lead-photo, .lead-photo.mosaic { aspect-ratio: auto; height: 100%; min-height: 380px; } .today-tile b { font-size: 17px; } .lead-body { padding: 30px; }
   .welcome { grid-template-columns: 1.200fr 1fr; align-items: center; min-height: 60dvh; gap: 60px; }
   .stats { grid-template-columns: repeat(4, 1fr); }
   .stop { grid-template-columns: 62px minmax(0, 1fr) auto; padding: 12px 8px 12px 16px; } .stop-main .photo { width: 84px; height: 68px; } .stop-tools { flex-direction: row; } .stop-main .note { -webkit-line-clamp: 2; } .leg { margin-left: 44px; width: calc(100% - 44px); }

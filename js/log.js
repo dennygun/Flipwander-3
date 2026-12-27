@@ -3,7 +3,7 @@
 
 const logPhotoDb = idb("flipwander-log-photos", 1, ["photos"]);
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-let todayTimer = 0, logDraft = "", logAsNote = false, freshInk = "", listening = null;
+let logDraft = "", logAsNote = false, freshInk = "", listening = null;
 
 const mapsLink = (stop, text = "Directions", cls = "btn") => h`<a class="${cls}" href="${FW.directionsUrl(null, stop, "transit")}" target="_blank" rel="noopener">${icon("navigation")} ${text}</a>`;
 const logDay = trip => Math.max(0, state.activeDayIndex);
@@ -11,9 +11,8 @@ const howLate = min => FW.formatDuration(min) + " behind plan";
 
 // ------------------------------------------------------------------ screen
 function renderToday(view, trip) {
-  clearTimeout(todayTimer);
-  todayTimer = setTimeout(() => { if (state.activeView === "today") renderWhenIdle(); }, 60000);
   const now = new Date(), m = { ...FW.tripMoments(trip, now), trip }, live = FW.logDayIndex(trip, now);
+  logShown = live;
   if (m.status === "unscheduled") {
     view.innerHTML = h`${heading("Log", trip.title)}<section class="empty">${icon("calendar-days")}<h2>When do you leave?</h2><p>Set a start date. The log then counts down, and on the road it shows what comes next.</p><button type="button" class="btn primary" data-act="edit-trip">Set the dates</button></section>`.s;
     return;

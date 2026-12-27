@@ -68,26 +68,56 @@ function momentRows(m) {
   const row = (label, e) => h`<button type="button" class="moment" data-act="open-stop" data-stop="${e.stop.id}" data-trip="${m.trip.id}"><span class="eyebrow">${label}</span><b>${e.stop.name}</b><small>${e.time}${e.dayIndex !== m.dayIndex && h` · ${FW.formatDate(e.date, { weekday: "short", day: "numeric", month: "short" })}`}</small></button>`;
   return h`${m.current && row("Now", m.current)}${m.next && row("Next", m.next)}`;
 }
+/** The day being travelled now, the same one the Log shows, or -1. */
+const liveDay = trip => { const i = FW.logDayIndex(trip), m = i < 0 && FW.tripMoments(trip); return m && m.status === "active" ? m.dayIndex : i; };
+/** Today's places in order, with the ones around the next stop when there are more than six. */
+function dayTiles(trip, r) {
+  const at = Math.max(0, r.rows.indexOf(r.current || r.next)), from = Math.max(0, Math.min(at - 1, r.rows.length - 6)), rows = r.rows.slice(from, from + 6);
+  if (!rows.length) return h`<button type="button" class="lead-photo" data-act="open-trip" data-trip="${trip.id}" data-view="today" aria-label="Open today">${photo(tripCover(trip))}</button>`;
+  return h`<div class="lead-photo mosaic m${rows.length}">${rows.map(x => h`<button type="button" class="today-tile" data-act="open-stop" data-trip="${trip.id}" data-stop="${x.stop.id}">${photo(stopPhoto(x.stop), x.stop.category, { eager: true })}<span><small>${x.arrived !== null ? h`${icon("check")} ${FW.formatTime(x.arrived)}` : FW.formatTime(x.est ?? x.start)}</small><b>${x.stop.name}</b></span></button>`)}</div>`;
+}
+function dayMoments(trip, r, i) {
+  const row = (label, s, text, view = "") => h`<button type="button" class="moment" data-act="${view ? "open-trip" : "open-stop"}" data-trip="${trip.id}" data-stop="${s.id}" ${view ? raw('data-view="' + view + '"') : ""}><span class="eyebrow">${label}</span><b>${s.name}</b><small>${text}</small></button>`;
+  const tomorrow = !r.next && trip.days[i + 1] && FW.daySchedule(trip.days[i + 1].stops)[0];
+  return h`${!r.rows.length && h`<p class="muted">Nothing is planned today.</p>`}${r.current && row("You are at", r.current.stop, "since " + FW.formatTime(r.current.arrived))}${r.next && row("Next", r.next.stop, FW.formatTime(r.next.start) + (r.behind >= 5 ? ", about " + FW.formatTime(r.next.est) + " at this pace" : ""))}${tomorrow && row("Tomorrow", tomorrow.stop, FW.formatTime(tomorrow.start))}`;
+}
 function renderHome(view) {
   if (!state.trips.length) return renderWelcome(view);
   const rank = { active: 0, upcoming: 1, unscheduled: 2, complete: 3 };
-  const all = state.trips.map(trip => ({ trip, m: { ...FW.tripMoments(trip), trip }, start: FW.tripStart(trip) }))
+  const all = state.trips.map(trip => { const live = liveDay(trip), m = { ...FW.tripMoments(trip), trip }; return { trip, live, m: live >= 0 ? { ...m, status: "active", dayIndex: live } : m, start: FW.tripStart(trip) }; })
     .sort((a, b) => rank[a.m.status] - rank[b.m.status] || (a.m.status === "complete" ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
   const lead = ["active", "upcoming"].includes(all[0].m.status) ? all[0] : null, rest = all.filter(x => x !== lead);
-  const card = ({ trip, m }) => h`<article class="trip-card"><button type="button" class="trip-open" data-act="open-trip" data-trip="${trip.id}">${mosaic(trip, 3)}
-    <span class="trip-text"><span class="chip is-${m.status}">${m.status === "upcoming" ? countdown(m) : STATUS[m.status]}</span><b class="trip-title">${trip.title}</b><small>${trip.dates || plural(trip.days.length, "day")} · ${plural(trip.days.reduce((n, d) => n + d.stops.length, 0), "place")}</small></span></button>
+  const card = ({ trip, m, live }) => h`<article class="trip-card"><button type="button" class="trip-open" data-act="open-trip" data-trip="${trip.id}">${live >= 0 && trip.days[live].stops.length ? dayMosaic(trip.days[live]) : mosaic(trip, 3)}
+    <span class="trip-text"><span class="chip is-${m.status}">${m.status === "upcoming" ? countdown(m) : live >= 0 ? "Day " + (live + 1) + " of " + trip.days.length : STATUS[m.status]}</span><b class="trip-title">${trip.title}</b><small>${trip.dates || plural(trip.days.length, "day")} · ${plural(trip.days.reduce((n, d) => n + d.stops.length, 0), "place")}</small></span></button>
     <button type="button" class="icon-btn trip-menu" data-act="menu" data-trip="${trip.id}" aria-label="Options for ${trip.title}">${icon("ellipsis")}</button></article>`;
   const group = (title, list) => list.length ? h`<section class="block"><h2>${title}</h2><div class="trip-grid">${list.map(card)}</div></section>` : "";
+  const on = lead && lead.live >= 0, today = on && FW.dayRecord(lead.trip, lead.live);
+  homeSign = todaySign();
   const left = lead ? lead.trip.checklist.filter(c => !c.done).length : 0;
   view.innerHTML = h`${heading("Your travel collection", "Journeys", "", h`<button type="button" class="btn" data-act="import">${icon("file-up")} Import</button><button type="button" class="btn primary" data-act="new-trip">${icon("plus")} New journey</button>`)}
-    ${lead && h`<section class="lead"><button type="button" class="lead-photo" data-act="open-trip" data-trip="${lead.trip.id}" aria-label="Open ${lead.trip.title}">${mosaic(lead.trip, 5)}</button>
+    ${lead && h`<section class="lead">${on ? dayTiles(lead.trip, today) : h`<button type="button" class="lead-photo" data-act="open-trip" data-trip="${lead.trip.id}" aria-label="Open ${lead.trip.title}">${mosaic(lead.trip, 5)}</button>`}
       <div class="lead-body"><span class="chip is-${lead.m.status}">${lead.m.status === "active" ? "Day " + (lead.m.dayIndex + 1) + " of " + lead.trip.days.length : countdown(lead.m)}</span>
-        <h2>${lead.trip.title}</h2><p class="muted">${lead.trip.dates}</p>
-        <div class="moments">${lead.m.status === "active" ? momentRows(lead.m) : h`${lead.m.next && momentRows({ ...lead.m, dayIndex: -1 })}${left > 0 && h`<button type="button" class="moment" data-act="open-trip" data-trip="${lead.trip.id}" data-view="checklist"><span class="eyebrow">Before you go</span><b>${plural(left, "thing")} left on your checklist</b></button>`}`}</div>
+        ${on ? h`<h2>${lead.trip.days[lead.live].title}</h2><p class="muted">${lead.trip.title}, ${FW.formatDate(today.iso, { weekday: "long", day: "numeric", month: "long" })}</p>` : h`<h2>${lead.trip.title}</h2><p class="muted">${lead.trip.dates}</p>`}
+        <div class="moments">${on ? dayMoments(lead.trip, today, lead.live) : h`${lead.m.next && momentRows({ ...lead.m, dayIndex: -1 })}${left > 0 && h`<button type="button" class="moment" data-act="open-trip" data-trip="${lead.trip.id}" data-view="checklist"><span class="eyebrow">Before you go</span><b>${plural(left, "thing")} left on your checklist</b></button>`}`}</div>
         <div class="btn-row"><button type="button" class="btn primary" data-act="open-trip" data-trip="${lead.trip.id}" data-view="${lead.m.status === "active" ? "today" : "edit"}">${lead.m.status === "active" ? h`${icon("notebook-pen")} Open the log` : h`${icon("calendar-days")} Open plan`}</button><button type="button" class="btn" data-act="open-trip" data-trip="${lead.trip.id}" data-view="flip">${icon("book-open")} Read the book</button></div></div></section>`}
     ${group(lead ? "Also planned" : "Planned", rest.filter(x => x.m.status !== "complete"))}
     ${group("Past journeys", rest.filter(x => x.m.status === "complete"))}`.s;
 }
+/** Follows the clock: a new day, or the next stop, shows up without reopening the app. */
+let homeSign = "", logShown = -1;
+const todaySign = () => state.trips.map(t => { const i = liveDay(t), r = i >= 0 && FW.dayRecord(t, i); return r ? [t.id, i, r.current && r.current.stop.id, r.next && r.next.stop.id, r.next && r.next.est] : [t.id, FW.tripMoments(t).daysUntil]; }).join("|");
+function followClock() {
+  const trip = activeTrip();
+  if (document.hidden || !trip) return;
+  if (state.activeView === "home" && todaySign() !== homeSign) return renderWhenIdle();
+  if (state.activeView !== "today") return;
+  const live = FW.logDayIndex(trip);
+  // Someone reading an older page stays there. Someone on today's page moves on with the day.
+  if (live > 0 && live !== logShown && state.activeDayIndex === logShown && !typing()) { state.activeDayIndex = live; syncHistory(); savePosition(); }
+  renderWhenIdle();
+}
+setInterval(followClock, 60000);
+document.addEventListener("visibilitychange", followClock);
 function renderWelcome(view) {
   view.innerHTML = h`<section class="welcome"><div><p class="eyebrow">The travel logbook</p><h1>Plan in pencil.<br><em>Live in ink.</em></h1>
     <p class="muted">Plan each day, then write down what really happened next to it. You come home with the whole trip in one logbook, and it works without a signal.</p>

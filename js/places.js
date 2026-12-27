@@ -86,9 +86,11 @@ function setStopPhoto(stop, p) {
 let photoRun = false;
 /** Find photos for places of the open trip that have none, three at a time. */
 async function findMissingPhotos() {
-  const trip = activeTrip();
+  // Journeys shows the trip under way, which need not be the one opened last.
+  const live = state.trips.find(t => FW.logDayIndex(t) >= 0), trip = state.activeView === "home" && live || activeTrip();
   if (!trip || photoRun || !navigator.onLine) return;
-  const todo = trip.days.flatMap(d => d.stops).filter(s => s.name && !stopPhoto(s) && !photoLog.tried[photoKey(trip, s)]).map(s => ({ id: s.id, name: s.name, key: photoKey(trip, s) }));
+  const day = Math.max(0, FW.logDayIndex(trip));
+  const todo = [...trip.days.slice(day), ...trip.days.slice(0, day)].flatMap(d => d.stops).filter(s => s.name && !stopPhoto(s) && !photoLog.tried[photoKey(trip, s)]).map(s => ({ id: s.id, name: s.name, key: photoKey(trip, s) }));
   if (!todo.length) return;
   photoRun = true;
   let found = 0;

@@ -21,15 +21,20 @@ Log entries, times and expenses sync with the journey. Log photos stay on the de
 
 ## Publishing
 
-Set up once: make the repository public (GitHub Pages needs a paid plan for private ones), choose Settings, Pages, Source: GitHub Actions, then run the workflow from the Actions tab. While the repository is private, only the tests run.
+FlipWander 3 has its own address, `https://flipwander3.github.io/`, so it shares no browser storage or offline files with earlier versions. Set up once:
 
-FlipWander 2.0 and 2.1 at the same `github.io` address use the same saved journeys and the same cloud account, so use only one of them for editing. Their offline files are kept apart by the cache name in `sw.js`.
+1. Create a free GitHub organization named `flipwander3`.
+2. Transfer this repository to it, with the new name `flipwander3.github.io`.
+3. Make the repository public and choose Settings, Pages, Source: GitHub Actions. Then run the workflow from the Actions tab. While the repository is private, only the tests run.
+4. In the Firebase console, add `flipwander3.github.io` under Authentication, Settings, Authorized domains. Google sign-in is refused until then.
+
+Journeys arrive through Google sign-in, because all versions use the same cloud account, or from a backup file. FlipWander 2.0 and 2.1 therefore still see the same synced journeys, so edit in only one version.
 
 A push to `main` runs the tests and publishes to GitHub Pages (`.github/workflows/pages.yml`). `scripts/stamp.mjs` gives each release a version and tells the service worker which files to store.
 
 The database rules are published separately. After a change to `firestore.rules`, run `firebase deploy --only firestore:rules`, or paste the file in the Firebase console under Firestore, Rules.
 
-For Google sign-in, enable Google under Authentication, Sign-in method, and add your site under Settings, Authorized domains.
+For Google sign-in, Google must be enabled under Authentication, Sign-in method.
 
 ## Working on it
 

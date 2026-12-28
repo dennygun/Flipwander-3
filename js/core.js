@@ -585,7 +585,9 @@
     const notes = trip.log.map(e => ({ kind: "note", entry: e, at: iso ? stampMinutes(iso, e.at) : -1 })).filter(n => n.at >= (dayIndex ? DAY_STARTS : 0) && n.at < 1440 + DAY_STARTS);
     const costs = trip.expenses.filter(e => iso && e.date === iso).reverse().map(e => ({ kind: "expense", expense: e, at: expenseMinutes(e) }));
     const timeline = [...rows.map(r => ({ ...r, at: r.arrived ?? r.est ?? r.start })), ...notes, ...costs.filter(c => c.at !== null)].sort((a, b) => a.at - b.at).concat(costs.filter(c => c.at === null));
-    return { iso, minute, isToday, isPast: Boolean(iso) && !isToday && minute >= 1440, rows, timeline, current, next, behind, last,
+    // Costs without a date, such as a hotel paid in advance, count from the start.
+    const soFar = roundMoney(trip.expenses.filter(e => !e.date || !iso || e.date <= iso).reduce((n, e) => n + e.amount, 0), trip.currency);
+    return { soFar, iso, minute, isToday, isPast: Boolean(iso) && !isToday && minute >= 1440, rows, timeline, current, next, behind, last,
       reached: rows.filter(r => r.arrived !== null || r.stop.visited).length, spent: roundMoney(costs.reduce((n, c) => n + c.expense.amount, 0), trip.currency) };
   }
   /** New planned times for the stops still ahead, from the expected ones. */

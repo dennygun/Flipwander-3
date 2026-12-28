@@ -76,3 +76,7 @@ test("damaged log data is dropped", () => {
   const t = trip({ log: [{ id: "x", at: "yesterday" }, null, { at: "2027-02-10T10:00:33Z", text: 5 }] });
   assert.equal(t.log.length, 1); assert.equal(t.log[0].at, "2027-02-10T10:00");
 });
+test("the trip total counts everything up to that day, and costs without a date", () => {
+  const t = trip({ expenses: [{ id: "h", title: "Hotel", amount: 5000 }, { id: "1", title: "Bus", amount: 300, date: "2027-02-10" }, { id: "2", title: "Tea", amount: 200, date: "2027-02-11" }] });
+  assert.deepEqual([0, 1].map(i => { const r = FW.dayRecord(t, i, at(12)); return [r.spent, r.soFar]; }), [[300, 5300], [200, 5500]]);
+});

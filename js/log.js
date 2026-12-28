@@ -268,7 +268,17 @@ on({
 });
 
 // ------------------------------------------------------------------ share a day as a picture
-async function drawLogPage(trip, i) {
+async function showLogPage(d, costs) {
+  const run = d.run = (d.run || 0) + 1, trip = findTrip(d.tripId), send = $("[data-act=log-send]", d.el), img = $("#pageShot", d.el);
+  send.disabled = true;
+  const blob = await drawLogPage(trip, d.day, costs);
+  if (!d.el.isConnected || run !== d.run) return;
+  d.file = new File([blob], fileSlug(trip) + "-day-" + (d.day + 1) + ".png", { type: "image/png" });
+  const url = URL.createObjectURL(blob);
+  img.onload = () => URL.revokeObjectURL(url);
+  img.src = url; img.hidden = false; $("#pageWait", d.el).hidden = true; send.disabled = false;
+}
+async function drawLogPage(trip, i, costs = true) {
   const r = FW.dayRecord(trip, i), W = 1080, M = 72, css = getComputedStyle(document.documentElement), sans = "Archivo, sans-serif", hand = '"Shantell Sans", cursive';
   await Promise.all(["700 60px Archivo", "500 34px Archivo", '500 36px "Shantell Sans"'].map(f => document.fonts.load(f)));
   const c = document.createElement("canvas"), x = c.getContext("2d"), INK = "#17211c", PEN = "#1d3fa6", GREY = "#5b675f", LINE = "#c3d1c2", RED = "#b3341f";
@@ -281,22 +291,23 @@ async function drawLogPage(trip, i) {
   const shot = r.timeline.find(e => e.kind === "note" && e.entry.photoId), url = shot && await logPhotoUrl(shot.entry.photoId), img = url ? await new Promise(ok => { const p = new Image(); p.onload = () => ok(p); p.onerror = () => ok(null); p.src = url; }) : null;
   const X = 320, rows = [];
   for (const e of r.timeline) {
-    if (e.kind === "note" && !e.entry.text) continue;
+    if (e.kind === "note" && !e.entry.text || e.kind === "expense" && !costs) continue;
     x.font = e.kind === "stop" ? "700 36px " + sans : "500 34px " + hand;
     const text = e.kind === "stop" ? e.stop.name : e.kind === "expense" ? e.expense.title : e.entry.text;
-    rows.push({ e, lines: wrap(text, W - X - M - (e.kind === "expense" ? 200 : 0), 3) });
+    rows.push({ e, lines: wrap(text, W - X - M - (e.kind === "expense" ? x.measureText(money(trip, e.expense.amount)).width + 30 : 0), 3) });
   }
+  const totals = costs && r.soFar > 0 ? [["Total this day", r.spent], ["Trip so far", r.soFar]] : [], foot = 120 + (totals.length ? 150 : 0);
   const shown = rows.slice(0, 16), photoH = img ? 520 : 0;
   x.font = "700 64px " + sans;
   const title = wrap(trip.days[i].title, W - M * 2, 2), top = photoH + 130 + title.length * 72 + 40;
-  c.width = W; c.height = Math.max(1350, top + shown.reduce((n, l) => n + 38 + l.lines.length * 46, 0) + (rows.length > shown.length ? 60 : 0) + 150);
+  c.width = W; c.height = Math.max(1350, top + shown.reduce((n, l) => n + 38 + l.lines.length * 46, 0) + (rows.length > shown.length ? 60 : 0) + 30 + foot);
   x.fillStyle = "#f8fbf5"; x.fillRect(0, 0, W, c.height); x.textBaseline = "alphabetic";
   if (img) { const k = Math.max(W / img.width, photoH / img.height); x.save(); x.beginPath(); x.rect(0, 0, W, photoH); x.clip(); x.drawImage(img, (W - img.width * k) / 2, (photoH - img.height * k) / 2, img.width * k, img.height * k); x.restore(); }
   let y = photoH + 90;
   x.fillStyle = GREY; x.font = "500 32px " + sans; x.fillText(FW.formatDate(r.iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), M, y);
   x.fillStyle = INK; x.font = "700 64px " + sans; title.forEach(l => { y += 72; x.fillText(l, M, y); });
   y = top; x.strokeStyle = LINE; x.lineWidth = 2;
-  x.fillStyle = RED; x.fillRect(X - 30, y, 2, c.height - y - 120); x.fillRect(X - 24, y, 2, c.height - y - 120);
+  x.fillStyle = RED; x.fillRect(X - 30, y, 2, c.height - y - foot); x.fillRect(X - 24, y, 2, c.height - y - foot);
   for (const { e, lines } of shown) {
     const hgt = 38 + lines.length * 46, base = y + 54, logged = e.kind !== "stop" || e.arrived !== null;
     x.beginPath(); x.moveTo(M, y); x.lineTo(W - M, y); x.stroke();
@@ -308,6 +319,15 @@ async function drawLogPage(trip, i) {
     y += hgt;
   }
   if (rows.length > shown.length) { x.fillStyle = GREY; x.font = "500 30px " + sans; x.fillText("and " + (rows.length - shown.length) + " more", X, y + 44); }
+  if (totals.length) {
+    x.strokeStyle = INK; for (const d of [0, 6]) { x.beginPath(); x.moveTo(M, c.height - foot + d); x.lineTo(W - M, c.height - foot + d); x.stroke(); }
+    totals.forEach(([label, sum], n) => {
+      const base = c.height - foot + (n ? 122 : 68);
+      x.fillStyle = n ? GREY : INK; x.font = (n ? "500 30px " : "700 40px ") + sans; x.fillText(label, M, base);
+      x.textAlign = "right"; x.fillText(money(trip, sum), W - M, base); x.textAlign = "left";
+    });
+    x.strokeStyle = LINE;
+  }
   x.beginPath(); x.moveTo(M, c.height - 120); x.lineTo(W - M, c.height - 120); x.stroke();
   x.fillStyle = INK; x.font = "700 30px " + sans; x.fillText(trip.title, M, c.height - 62, W - M * 2 - 220);
   x.fillStyle = GREY; x.font = "500 28px " + sans; x.textAlign = "right"; x.fillText("FlipWander", W - M, c.height - 62);
@@ -315,15 +335,12 @@ async function drawLogPage(trip, i) {
 }
 on({
   "log-share": () => {
-    const { trip, i, r } = currentRecord(), spends = r.timeline.some(x => x.kind === "expense");
-    const d = openDialog({ title: "Share this page", body: h`<p class="muted" id="pageWait">Drawing the page…</p><img id="pageShot" class="page-shot" alt="Picture of the log of day ${i + 1}" hidden>${spends && h`<p class="small muted">This picture shows what you spent. Anyone you send it to can read it.</p>`}<div class="btn-row end sticky"><button type="button" class="btn primary" data-act="log-send" disabled>${icon("share-2")} Share picture</button></div>` });
-    return drawLogPage(trip, i).then(blob => {
-      if (!d.el.isConnected) return;
-      d.file = new File([blob], fileSlug(trip) + "-day-" + (i + 1) + ".png", { type: "image/png" });
-      const img = $("#pageShot", d.el), url = URL.createObjectURL(blob);
-      img.onload = () => setTimeout(() => URL.revokeObjectURL(url), 60000); img.src = url; img.hidden = false; $("#pageWait", d.el).remove(); $("[data-act=log-send]", d.el).disabled = false;
-    });
+    const { trip, i, r } = currentRecord();
+    const d = openDialog({ title: "Share this page", body: h`${r.soFar > 0 && h`<label class="check-line"><input type="checkbox" data-change="log-page-costs" checked> Show expenses and totals</label>`}<p class="muted" id="pageWait">Drawing the page…</p><img id="pageShot" class="page-shot" alt="Picture of the log of day ${i + 1}" hidden><div class="btn-row end sticky"><button type="button" class="btn primary" data-act="log-send" disabled>${icon("share-2")} Share picture</button></div>` });
+    Object.assign(d, { tripId: trip.id, day: i });
+    return showLogPage(d, true);
   },
+  "log-page-costs": el => showLogPage(topDialog(), el.checked),
   "log-send": async () => {
     const file = topDialog().file;
     if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ files: [file] }); return closeDialog(); } catch (e) { if (e.name === "AbortError") return; } }

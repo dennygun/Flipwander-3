@@ -5,6 +5,7 @@ try { loadInitialState(); } catch (e) { console.error(e); reportError(e); }
 try { history.replaceState(position(), ""); } catch (e) {}
 returnToToday();
 render();
+glowAtStart();
 openSharedLink();
 // The home screen shortcut goes straight to the writing line.
 if (location.hash === "#log") { history.replaceState(position(), "", location.pathname + location.search); const t = state.trips.find(x => FW.logDayIndex(x) >= 0); if (t) { go({ activeTripId: t.id, activeView: "today", activeDayIndex: FW.logDayIndex(t) }); const line = $("#logLine"); if (line) line.focus(); } }

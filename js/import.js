@@ -43,7 +43,8 @@ function openImport() {
   drop.addEventListener("dragleave", () => drop.classList.remove("is-over"));
   drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("is-over"); if (e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]).catch(reportError); });
 }
-async function importFile(file) {
+const importFile = file => glowWhile("file", readTripFile(file));
+async function readTripFile(file) {
   const status = $("#importStatus"); status.textContent = "Reading " + file.name + "…";
   let text;
   try { text = /pdf$/i.test(file.type || file.name) ? await readPdf(file) : await file.text(); }

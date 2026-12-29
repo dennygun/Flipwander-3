@@ -176,6 +176,9 @@ const sync = { timer: 0, busy: false, again: false, status: "local", error: "", 
 
 function setSyncStatus(status, error = "") {
   sync.status = status; sync.error = error;
+  // The first look at the cloud is a real wait. Saving later on is not, and stays quiet.
+  if (status !== "syncing" && status !== "local") sync.seen = true;
+  if (typeof glow === "function") glow("cloud", status === "syncing" && (!sync.seen || !state.trips.length));
   if (typeof renderSyncStatus === "function") renderSyncStatus();
 }
 const firebaseConfig = () => { const c = store.json("firebase_config"); return c && c.apiKey && c.projectId ? c : DEFAULT_FIREBASE_CONFIG; };

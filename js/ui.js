@@ -176,3 +176,43 @@ function renderWhenIdle() {
   renderWaiting = true;
   const retry = setInterval(() => { if (typing() || bookFlipping) return; clearInterval(retry); if (renderWaiting) renderWhenIdle(); }, 800);
 }
+
+// ------------------------------------------------------------------ edge glow
+const glowing = new Map();
+let glowGone = 0;
+/** Light around the screen while something loads. Short waits stay dark, and no wait keeps it on for more than 10 seconds. */
+function glow(key, on, { delay = 250 } = {}) {
+  const el = $("#glow");
+  if (!on) { clearTimeout(glowing.get(key)); glowing.delete(key); return drawGlow(el); }
+  if (glowing.has(key)) return;
+  const lit = () => { glowing.set(key, setTimeout(() => glow(key, false), 10000)); el.dataset[key] = ""; drawGlow(el); };
+  if (delay) glowing.set(key, setTimeout(lit, delay)); else lit();
+}
+function drawGlow(el) {
+  Object.keys(el.dataset).forEach(k => { if (!glowing.has(k)) delete el.dataset[k]; });
+  const on = Object.keys(el.dataset).length > 0;
+  if (on === el.classList.contains("is-on") && !el.classList.contains("is-first")) return;
+  clearTimeout(glowGone); el.classList.remove("is-first", "is-aside");
+  if (on) {
+    el.hidden = false;
+    // An open sheet covers the page, so the light moves in front of it.
+    if (openDialogs.length && el.showPopover && !el.matches(":popover-open")) el.showPopover();
+    void el.offsetWidth;
+  } else glowGone = setTimeout(() => { if (el.hidePopover && el.matches(":popover-open")) el.hidePopover(); el.hidden = true; }, 800);
+  el.classList.toggle("is-on", on);
+}
+async function glowWhile(key, work) {
+  glow(key, true);
+  try { return await work; } finally { glow(key, false); }
+}
+/** Opening the app: one calm turn of light, and longer while the first photo is still on its way. */
+function glowAtStart() {
+  glow("start", true, { delay: 0 });
+  const seen = [...document.querySelectorAll("#view img")].find(img => { const r = img.getBoundingClientRect(); return r.width && r.top < innerHeight && r.bottom > 0; });
+  const picture = !seen || seen.complete ? null : new Promise(ok => { seen.addEventListener("load", ok); seen.addEventListener("error", ok); });
+  const done = () => { removeEventListener("pointerdown", aside, true); glow("start", false); };
+  // A finger on the screen matters more than the light: it stops at once.
+  const aside = () => { done(); $("#glow").classList.add("is-aside"); };
+  addEventListener("pointerdown", aside, true);
+  Promise.all([new Promise(ok => setTimeout(ok, 1100)), picture]).then(done);
+}

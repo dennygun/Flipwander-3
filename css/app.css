@@ -415,6 +415,18 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
 [data-light="dawn"] { --sun: #ffdcc0; --sky: #dbe3f3; } [data-light="dusk"] { --sun: #ffd3ab; --sky: #e6d6e8; } [data-light="night"] { --sun: #d3dbf1; --sky: #cbdedb; }
 [data-theme="dark"] { --sun: #2b3524; --sky: #16292c; } [data-theme="dark"][data-light="dawn"] { --sun: #3a2a22; --sky: #1b2436; } [data-theme="dark"][data-light="dusk"] { --sun: #402a1c; --sky: #2a1f33; } [data-theme="dark"][data-light="night"] { --sun: #1c2540; --sky: #112827; }
 
+/* ---------------------------------------------------------------- edge glow: light around the screen while something loads.
+   The mask stays still and only the disc of colour behind it turns. The disc is drawn small and enlarged, so it costs the phone very little. */
+#glow { display: block; position: fixed; inset: 0; z-index: 80; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .7s ease-out;
+  --fall: #000, rgb(0 0 0 / .8) 3px, rgb(0 0 0 / .42) 9px, rgb(0 0 0 / .14) 22px, transparent 40px, transparent calc(100% - 40px), rgb(0 0 0 / .14) calc(100% - 22px), rgb(0 0 0 / .42) calc(100% - 9px), rgb(0 0 0 / .8) calc(100% - 3px), #000;
+  -webkit-mask: linear-gradient(to right, var(--fall)), linear-gradient(var(--fall)); mask: linear-gradient(to right, var(--fall)), linear-gradient(var(--fall)); }
+#glow.is-on { opacity: 1; transition-duration: .3s; }
+#glow i { position: absolute; left: 50%; top: 50%; width: 15vmax; height: 15vmax; margin: -7.5vmax; border-radius: 50%; will-change: transform; background: conic-gradient(#ff9d5c, #f0588a, #7b6cff, #2f9bff, #2fc79a, #ffcf5c, #ff9d5c); transform: scale(10); animation: glow-turn 3.6s linear infinite; } @keyframes glow-turn { from { transform: scale(10) rotate(0); } to { transform: scale(10) rotate(360deg); } }
+#glow.is-aside { transition-duration: .15s; } #glow.is-aside i { animation-play-state: paused; }
+/* If the app itself cannot start, the light still goes out. */
+#glow.is-first { animation: glow-out .7s 12s forwards; } @keyframes glow-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { #glow i { animation: none; } }
+
 /* ---------------------------------------------------------------- touch: every press answers at once */
 button, a, label, summary, .btn { touch-action: manipulation; }
 .btn, .icon-btn, .chip-btn, .day-tab, .menu-item, .stamp, .moment, .trip-open, .place, .today-tile, .bottom button .ic { transition: scale .3s cubic-bezier(.2, .9, .3, 1), background .15s, border-color .15s; }

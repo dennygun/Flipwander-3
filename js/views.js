@@ -303,7 +303,7 @@ const DAY_COLORS = ["#c2410c", "#1d4ed8", "#047857", "#a16207", "#7c3aed", "#be1
 let leafletMap = null, leafletLoading = null;
 const loadLeaflet = () => typeof L !== "undefined" ? Promise.resolve() : leafletLoading || (leafletLoading = loadScript("vendor/leaflet.js").catch(e => { leafletLoading = null; throw e; }));
 async function mountMap(el, trip, scope) {
-  try { await loadLeaflet(); } catch (e) { el.innerHTML = h`<p class="muted map-off">The map could not be loaded.</p>`.s; return; }
+  try { await glowWhile("map", loadLeaflet()); } catch (e) { el.innerHTML = h`<p class="muted map-off">The map could not be loaded.</p>`.s; return; }
   if (!el.isConnected || el._leaflet_id) return;
   if (leafletMap) leafletMap.remove();
   const map = leafletMap = L.map(el, { zoomAnimation: !matchMedia("(prefers-reduced-motion: reduce)").matches }), pts = [];

@@ -42,7 +42,7 @@ async function openSharedLink() {
   const hash = location.hash;
   if (!/^#(s|t2|t3|trip|tripz)=/.test(hash)) return;
   history.replaceState(position(), "", location.pathname + location.search);
-  try { offerTrip(await readLink(hash), "Someone shared a journey"); } catch (e) { toast(e.message, { sticky: true }); }
+  try { offerTrip(await glowWhile("link", readLink(hash)), "Someone shared a journey"); } catch (e) { toast(e.message, { sticky: true }); }
 }
 
 let offered = null;

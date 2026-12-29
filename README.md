@@ -44,6 +44,7 @@ node --test tests/*.test.js
 | --- | --- |
 | `js/core.js` | Dates, schedules, routes, budget, merging, import and export. No browser code, covered by tests |
 | `js/store.js` | Saving, undo, backups, cloud sync |
+| `js/motion.js` | Springs, flicks, sheets you can pull down |
 | `js/ui.js` | Escaped templates, dialogs, toasts, Back button |
 | `js/places.js` | Place search, photos, weather, exchange rates |
 | `js/log.js` | The Log: page of the day, writing line, photos, shared picture |

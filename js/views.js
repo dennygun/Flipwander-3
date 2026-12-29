@@ -204,22 +204,36 @@ function makeSortable(list, onDone) {
     let grab = y - top();
     grip.setPointerCapture(e.pointerId);
     list.classList.add("is-dragging"); li.classList.add("is-lifted");
+    const slides = new Map(), slide = (el, change) => {
+      const was = el.getBoundingClientRect().top;
+      change();
+      if (calmMotion()) return;
+      const old = slides.get(el), now = el.getBoundingClientRect().top - (old ? old.x : 0);
+      const s = old || Motion.spring(0, y => { el.style.transform = y ? "translateY(" + y.toFixed(1) + "px)" : ""; });
+      const v = s.v; s.set(was - now); s.to(0, { velocity: v, response: .3 }); slides.set(el, s);
+    };
     const place = () => {
       const center = y - grab + li.offsetHeight / 2;
       const prev = li.previousElementSibling, next = li.nextElementSibling;
-      const mid = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-      if (prev && center < mid(prev)) list.insertBefore(li, prev);
-      else if (next && center > mid(next)) list.insertBefore(next, li);
+      // Measured without the slide the others are making, so they do not swap back and forth.
+      const mid = el => list.getBoundingClientRect().top + el.offsetTop - list.offsetTop + el.offsetHeight / 2;
+      if (prev && center < mid(prev)) slide(prev, () => list.insertBefore(li, prev));
+      else if (next && center > mid(next)) slide(next, () => list.insertBefore(next, li));
       const dy = y - grab - top();
       li.dataset.dy = dy; li.style.transform = "translateY(" + dy + "px)";
     };
     const tick = setInterval(() => { scroll = y < 130 ? -9 : y > innerHeight - 110 ? 9 : 0; if (scroll) { scrollBy({ top: scroll, behavior: "instant" }); place(); } }, 16);
-    const move = ev => { y = ev.clientY; place(); };
-    const end = () => {
+    const speed = Motion.speedometer(), move = ev => { y = ev.clientY; speed.add(0, y, ev.timeStamp); place(); };
+    const end = ev => {
+      const dy = Number(li.dataset.dy) || 0, id = li.dataset.id, v = speed.read(ev.timeStamp).y;
+      slides.forEach(s => s.stop());
       clearInterval(tick);
       grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", end); grip.removeEventListener("pointercancel", end);
       list.classList.remove("is-dragging"); li.classList.remove("is-lifted"); li.style.transform = ""; delete li.dataset.dy;
-      onDone(ids());
+      onDone(ids()); thud();
+      // The order is saved at once. The card then settles from where the finger left it.
+      const landed = $('#stops > li[data-id="' + CSS.escape(id) + '"]');
+      if (landed && dy && !calmMotion()) { const s = Motion.spring(dy, d => { landed.style.transform = d ? "translateY(" + d.toFixed(1) + "px)" : ""; }); s.set(dy); s.to(0, { velocity: v, damping: Math.abs(v) > 100 ? .8 : 1, response: .3 }); }
     };
     grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
   });

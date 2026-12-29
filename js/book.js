@@ -2,6 +2,8 @@
 "use strict";
 
 let bookFlipping = false;
+/** The page that is turning by itself right now. */
+let liveFold = null;
 const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const bookLayouts = new Map();
 /** Cover, then chapters of one to four days. The layout is stable per trip, so a page number always means the same page. */
@@ -64,12 +66,13 @@ function bookNotes(trip, i) {
   return { before, after };
 }
 function flipBookPage(step) {
-  if (bookFlipping) return;
+  // A second tap does not wait: the page still turning lands at once.
+  if (liveFold) liveFold.finish(); else if (bookFlipping) return;
   const trip = activeTrip(), from = state.bookPageIndex, to = from + step;
   if (to < 0 || to >= getBookPages(trip).length) return;
   const turn = () => go({ bookPageIndex: to }, { scroll: false, replace: true });
   if (calmMotion() || !$("#book")) return turn();
-  createFlipFoldOverlay($("#book"), bookPageHtml(trip, from), bookPageHtml(trip, to), step).animateTo(0, 1, 380, turn);
+  createFlipFoldOverlay($("#book"), bookPageHtml(trip, from), bookPageHtml(trip, to), step).release(1, 0, turn);
 }
 function flipDay(step) {
   const to = state.activeDayIndex + step;
@@ -169,149 +172,95 @@ function createFlipFoldOverlay(containerEl, curHtml, tgtHtml, dir) {
     }
   };
 
-  const animateTo = (startP, endP, durationMs, onDone) => {
-    bookFlipping = true;
-    const startT = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - startT) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const curP = startP + (endP - startP) * eased;
-      update(curP);
-      if (t < 1) {
-        requestAnimationFrame(step);
-      } else {
-        bookFlipping = false;
-        overlay.remove();
-        if (onDone) onDone();
-      }
-    };
-    requestAnimationFrame(step);
+  const move = Motion.spring(0, update);
+  const fold = {
+    dir,
+    get progress() { return move.x; },
+    set: p => { bookFlipping = true; move.set(p); },
+    /** Let go: 1 turns the page, 0 lays it back. velocity is in pages per second. */
+    release(end, velocity, onDone) {
+      bookFlipping = true; liveFold = fold;
+      fold.finish = () => { move.stop(); bookFlipping = false; liveFold = null; overlay.remove(); if (end === 1 && onDone) onDone(); };
+      move.to(end, { velocity, response: .4, precision: .004, done: fold.finish });
+    },
+    /** A finger on a turning page holds it where it is. */
+    hold() { move.stop(); liveFold = null; },
+    remove() { move.stop(); bookFlipping = false; if (liveFold === fold) liveFold = null; overlay.remove(); }
   };
-
   update(0);
-  return { update, animateTo, remove: () => overlay.remove() };
+  return fold;
 }
 
+/** The page follows the finger, turns by where the flick was heading, and can be caught mid-turn. */
 function attachFluidSwipe(el) {
   if (!el) return;
-  let startX = 0;
-  let startY = 0;
-  let deltaX = 0;
-  let deltaY = 0;
-  let atTopAtStart = false;
-  let atBottomAtStart = false;
-  let tracking = false;
-  let foldCtrl = null;
-  let foldDir = 0;
-  let foldProgress = 0;
-  let dragDistance = 240;
+  let startX = 0, startY = 0, deltaX = 0, deltaY = 0, tracking = false, fold = null, grabbed = 0, dragDistance = 240, atTop = false, atBottom = false, tilt = null, speed = null;
+  const cover = state.activeDayIndex === -1;
+  // A leaf leans with the finger: sideways, or up and down at the ends of a long page.
+  const lean = Motion.spring(0, d => { el.style.transform = !d || !tilt ? "" : tilt.x ? `perspective(1600px) rotateY(${d}deg)` : `perspective(1500px) rotateX(${d}deg) scale(${1 - Math.abs(d) * .0012})`; });
+  const soft = d => Motion.rubberband(d * .4, 60);
+  const turnTo = dir => go({ bookPageIndex: Math.max(0, Math.min(state.bookPageIndex + dir, getBookPages(activeTrip()).length - 1)) }, { scroll: false, replace: true });
 
-  el.addEventListener("touchstart", (e) => {
-    if (e.touches.length !== 1 || bookFlipping) return;
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-    deltaX = 0;
-    deltaY = 0;
-    foldCtrl = null;
-    foldDir = 0;
-    foldProgress = 0;
-    dragDistance = Math.max(180, Math.min(320, el.clientHeight * 0.45));
-    const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-    const viewH = window.innerHeight || document.documentElement.clientHeight;
-    const docH = document.documentElement.scrollHeight;
-    atTopAtStart = (state.activeDayIndex === -1) || (scrollTop <= 60);
-    atBottomAtStart = (state.activeDayIndex === -1) || ((viewH + scrollTop) >= (docH - 110));
-    tracking = true;
-    el.style.transition = "none";
+  el.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY; deltaX = deltaY = 0; tilt = null;
+    fold = liveFold; grabbed = 0;
+    if (fold) { fold.hold(); grabbed = fold.progress; }
+    dragDistance = Math.max(180, Math.min(320, el.clientHeight * .45));
+    atTop = cover || scrollY <= 60;
+    atBottom = cover || innerHeight + scrollY >= document.documentElement.scrollHeight - 110;
+    speed = Motion.speedometer(); speed.add(startX, startY, e.timeStamp);
+    lean.stop(); tracking = true;
   }, { passive: true });
 
-  el.addEventListener("touchmove", (e) => {
+  el.addEventListener("touchmove", e => {
     if (!tracking || e.touches.length !== 1) return;
-    deltaX = e.touches[0].clientX - startX;
-    deltaY = e.touches[0].clientY - startY;
-    const isMobile = window.innerWidth < 768;
-
-    // Interactive 60fps 3D letter-fold in Book Mode (FOR YOU)
-    if (state.activeDayIndex === -1 && !calmMotion() && Math.abs(deltaY) >= Math.abs(deltaX)) {
-      const trip = activeTrip();
-      const maxPage = getBookPages(trip).length - 1;
-      const curPage = state.bookPageIndex || 0;
-      const desiredDir = deltaY < -6 ? 1 : (deltaY > 6 ? -1 : 0);
-
-      if (desiredDir !== 0) {
-        const targetPage = curPage + desiredDir;
-        if (targetPage >= 0 && targetPage <= maxPage) {
-          if (!foldCtrl || foldDir !== desiredDir) {
-            if (foldCtrl) foldCtrl.remove();
-            foldDir = desiredDir;
-            const curHtml = bookPageHtml(trip, curPage);
-            const tgtHtml = bookPageHtml(trip, targetPage);
-            foldCtrl = createFlipFoldOverlay(el, curHtml, tgtHtml, foldDir);
-          }
-          foldProgress = Math.min(0.98, Math.abs(deltaY) / dragDistance);
-          foldCtrl.update(foldProgress);
-        }
-      }
+    deltaX = e.touches[0].clientX - startX; deltaY = e.touches[0].clientY - startY;
+    speed.add(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp);
+    if (calmMotion()) return;
+    const upright = Math.abs(deltaY) >= Math.abs(deltaX);
+    if (fold && grabbed) { fold.set(Math.max(0, Math.min(.98, grabbed - fold.dir * deltaY / dragDistance))); return; }
+    if (cover && (upright || fold)) {
+      const dir = deltaY < -6 ? 1 : deltaY > 6 ? -1 : 0, trip = activeTrip(), page = state.bookPageIndex || 0, to = page + dir;
+      if (!dir) return;
+      if (fold && fold.dir !== dir) { fold.remove(); fold = null; }
+      if (to < 0 || to >= getBookPages(trip).length) { tilt = { x: false }; lean.set(-soft(deltaY) * .4); return; }
+      if (!fold) { lean.set(0); fold = createFlipFoldOverlay(el, bookPageHtml(trip, page), bookPageHtml(trip, to), dir); }
+      fold.set(Math.min(.98, Math.abs(deltaY) / dragDistance));
       return;
     }
-
-    if (isMobile && Math.abs(deltaY) >= Math.abs(deltaX)) {
-      if (deltaY < -10 && atBottomAtStart) {
-        const deg = Math.min(34, Math.abs(deltaY) * 0.22);
-        el.style.transformOrigin = "center bottom";
-        el.style.transform = `perspective(1500px) rotateX(${deg}deg) scale(${1 - deg * 0.0012})`;
-      } else if (deltaY > 10 && atTopAtStart) {
-        const deg = Math.min(34, deltaY * 0.22);
-        el.style.transformOrigin = "center top";
-        el.style.transform = `perspective(1500px) rotateX(-${deg}deg) scale(${1 - deg * 0.0012})`;
-      }
-    } else if (Math.abs(deltaX) > Math.abs(deltaY)) {
-      const deg = Math.max(-32, Math.min(32, deltaX * 0.2));
-      el.style.transformOrigin = deltaX < 0 ? "left center" : "right center";
-      el.style.transform = `perspective(1600px) rotateY(${deg}deg)`;
+    if (upright) {
+      if (innerWidth >= 768 || !(deltaY < -10 && atBottom || deltaY > 10 && atTop)) return;
+      tilt = { x: false }; el.style.transformOrigin = deltaY < 0 ? "center bottom" : "center top";
+      lean.set(-soft(deltaY));
+    } else {
+      tilt = { x: true }; el.style.transformOrigin = deltaX < 0 ? "left center" : "right center";
+      lean.set(soft(deltaX));
     }
   }, { passive: true });
 
-  const finishSwipe = () => {
+  const finish = e => {
     if (!tracking) return;
     tracking = false;
-
-    if (state.activeDayIndex === -1 && foldCtrl) {
-      const commit = foldProgress >= 0.2 || Math.abs(deltaY) >= 48;
-      const dir = foldDir;
-      const ctrl = foldCtrl;
-      const startP = foldProgress;
-      foldCtrl = null;
-      if (commit) {
-        ctrl.animateTo(startP, 1, Math.max(150, Math.round((1 - startP) * 320)), () => {
-          go({ bookPageIndex: Math.max(0, Math.min(state.bookPageIndex + dir, getBookPages(activeTrip()).length - 1)) }, { scroll: false, replace: true });
-        });
-      } else {
-        ctrl.animateTo(startP, 0, Math.max(120, Math.round(startP * 240)));
-      }
+    const cancelled = e.type === "touchcancel", v = cancelled ? { x: 0, y: 0 } : speed.read(e.timeStamp);
+    if (fold) {
+      const f = fold, pace = -f.dir * v.y / dragDistance; fold = null;
+      // Decide by where the page was heading, not only by where it was let go.
+      const lands = f.progress + Motion.project(pace, .996), turn = !cancelled && lands > .35;
+      f.release(turn ? 1 : 0, pace, () => { turnTo(f.dir); });
       return;
     }
-
-    el.style.transition = "transform 0.22s ease";
-    el.style.transform = "";
-    const isMobile = window.innerWidth < 768;
-
-    const stepFn = (state.activeDayIndex === -1) ? flipBookPage : flipDay;
-    if (isMobile && Math.abs(deltaY) >= Math.abs(deltaX)) {
-      if (deltaY < -90 && atBottomAtStart) {
-        stepFn(1);
-      } else if (deltaY > 90 && atTopAtStart) {
-        stepFn(-1);
-      }
-    } else if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY)) {
-      if (deltaX < -50) {
-        stepFn(1);
-      } else if (deltaX > 50) {
-        stepFn(-1);
-      }
+    if (lean.x) lean.to(0, { velocity: 0, response: .3, precision: .05 });
+    if (cancelled) return;
+    const step = cover ? flipBookPage : flipDay;
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+      const lands = deltaX + Motion.project(v.x, .996);
+      if (Math.abs(deltaX) > 16 && Math.abs(lands) > 90 && Math.sign(lands) === Math.sign(deltaX)) step(deltaX < 0 ? 1 : -1);
+    } else if (innerWidth < 768 && !(cover && !calmMotion())) {
+      // Scrolling fast to the end of a day must not turn it, so this one goes by distance only.
+      if (deltaY < -90 && atBottom) step(1); else if (deltaY > 90 && atTop) step(-1);
     }
   };
-
-  el.addEventListener("touchend", finishSwipe, { passive: true });
-  el.addEventListener("touchcancel", finishSwipe, { passive: true });
+  el.addEventListener("touchend", finish, { passive: true });
+  el.addEventListener("touchcancel", finish, { passive: true });
 }

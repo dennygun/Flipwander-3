@@ -62,7 +62,9 @@ function openDialog({ title, eyebrow = "", body, size = "md", guard = false, cls
       if (i < 0) return;
       openDialogs.splice(i, 1);
       if (el.contains($("#toast"))) (openDialogs.length ? openDialogs[openDialogs.length - 1].el : document.body).appendChild($("#toast"));
+      motion.leave();
       el.close(); el.remove();
+      if (openDialogs.length) openDialogs[openDialogs.length - 1].el.classList.remove("is-behind");
       if (!openDialogs.length) document.documentElement.classList.remove("has-dialog");
       if (onClose) onClose();
     }
@@ -71,9 +73,11 @@ function openDialog({ title, eyebrow = "", body, size = "md", guard = false, cls
   el.addEventListener("cancel", e => { e.preventDefault(); dlg.tryClose(); });
   el.addEventListener("mousedown", e => { downOnBackdrop = e.target === el; });
   el.addEventListener("click", e => { if (e.target === el && downOnBackdrop) dlg.tryClose(); });
+  if (openDialogs.length) topDialog().el.classList.add("is-behind");
   openDialogs.push(dlg);
   document.documentElement.classList.add("has-dialog");
   el.showModal();
+  const motion = presentDialog(el, { onPull: () => dlg.tryClose(), mayLeave: () => !(guard && dirty) });
   const focus = $("[data-autofocus]", el);
   if (focus && matchMedia("(hover: hover)").matches) focus.focus();
   // One history entry per open dialog. An entry left by a dialog closed with its own button is used again.

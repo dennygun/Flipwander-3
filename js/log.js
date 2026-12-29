@@ -145,7 +145,7 @@ on({
   "log-as-note": () => { logAsNote = true; showLogHint(); $("#logLine").focus(); },
   "log-arrive": el => {
     const { r } = currentRecord(), row = r.rows.find(x => x.stop.id === el.dataset.stop), at = r.isToday ? r.minute : row.start;
-    stamp(row.stop.id, "arrived", at, r.isToday ? "Arrived at " + FW.formatTime(at) : "Logged as planned. Tap the time to change it.");
+    thud(); stamp(row.stop.id, "arrived", at, r.isToday ? "Arrived at " + FW.formatTime(at) : "Logged as planned. Tap the time to change it.");
   },
   "log-left": el => { const { r } = currentRecord(); stamp(el.dataset.stop, "left", r.minute, "Left at " + FW.formatTime(r.minute)); },
   "log-catch-up": () => {

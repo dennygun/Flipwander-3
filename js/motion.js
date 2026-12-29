@@ -59,6 +59,15 @@ if (typeof document !== "undefined") {
   document.addEventListener("touchstart", () => {}, { passive: true });
   const edge = () => document.documentElement.classList.toggle("is-scrolled", scrollY > 6);
   addEventListener("scroll", edge, { passive: true });
+  // The largest accessibility sizes would leave room for three words a line, so text stops growing at 23px.
+  const textSize = () => {
+    const root = document.documentElement;
+    root.style.fontSize = "";
+    if (parseFloat(getComputedStyle(root).fontSize) > 23) root.style.fontSize = "23px";
+    root.classList.toggle("is-large-text", parseFloat(getComputedStyle(root).fontSize) >= 21);
+  };
+  textSize();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) textSize(); });
 }
 /** A short tap you can feel, on phones that allow it. Only for things that land: a stamp, a dropped card. */
 const thud = () => { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {} };

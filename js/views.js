@@ -263,7 +263,7 @@ function drawPlaces() {
   const trip = activeTrip(), q = placeFilter.q.trim().toLowerCase();
   const list = trip.days.flatMap((day, d) => day.stops.map(stop => ({ stop, day, d }))).filter(({ stop, day }) => (!placeFilter.cat || stop.category === placeFilter.cat) && (!q || [stop.name, stop.notes, stop.summary, day.title].join(" ").toLowerCase().includes(q)));
   $("#placeGrid").innerHTML = (list.length ? h`<div class="place-grid">${list.map(({ stop, d }) => h`<button type="button" class="place" data-act="open-stop" data-stop="${stop.id}">${photo(stopPhoto(stop), stop.category)}<span class="eyebrow">Day ${d + 1} · ${stop.time}</span><b>${stop.name}</b><small>${stop.notes || stop.summary}</small></button>`)}</div>`
-    : h`<div class="empty">${icon("search")}<h2>${q || placeFilter.cat ? "No places match" : "No places yet"}</h2></div>`).s;
+    : h`<div class="empty">${icon("search")}<h2>${q ? "No results for “" + placeFilter.q.trim() + "”" : placeFilter.cat ? "No places match" : "No places yet"}</h2>${q && h`<p>Check the spelling, or search for a word from your notes.</p>`}</div>`).s;
 }
 on({
   "filter-places": el => { placeFilter.q = el.value; drawPlaces(); },

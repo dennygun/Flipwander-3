@@ -58,6 +58,8 @@ function nowPanel(trip, r) {
   const tomorrow = trip.days[logDay(trip) + 1], first = tomorrow && FW.daySchedule(tomorrow.stops)[0];
   return h`<section class="now-card"><h2>${r.rows.length ? "That was the plan for today" : "A free day"}</h2>${first ? h`<p>Tomorrow starts at ${FW.formatTime(first.start)}: ${first.stop.name}</p>` : h`<p>Write down how it went while you still remember.</p>`}</section>`;
 }
+/** "Maya" for Maya Putri, unless another traveller is called Maya too. */
+const shortName = (trip, name) => { const first = name.trim().split(/\s+/)[0]; return trip.collaborators.filter(c => c.trim().split(/\s+/)[0] === first).length === 1 ? first : name; };
 function logRows(trip, r, writable) {
   let nowShown = !r.isToday;
   return r.timeline.flatMap(x => {
@@ -69,13 +71,13 @@ function logRows(trip, r, writable) {
       line.push(h`<li class="row is-note ${freshInk === e.id ? "is-fresh" : ""}"><span></span><time class="ink">${t}</time><button type="button" class="row-main" data-act="log-edit" data-id="${e.id}">${e.photoId && h`<span class="log-photo"><img data-log-photo="${e.photoId}" alt="${e.text || "Photo taken at " + t}"></span>`}${e.text && h`<span class="ink">${e.text}</span>`}</button></li>`);
     } else if (x.kind === "expense") {
       const e = x.expense;
-      line.push(h`<li class="row is-cost ${freshInk === e.id ? "is-fresh" : ""}"><span></span><time class="ink">${t}</time><button type="button" class="row-main" data-act="edit-expense" data-id="${e.id}"><span class="ink">${e.title}</span>${trip.collaborators.length > 1 && h`<small>${e.paidBy} paid</small>`}</button><b class="ink cost">${money(trip, e.amount)}</b></li>`);
+      line.push(h`<li class="row is-cost ${freshInk === e.id ? "is-fresh" : ""}"><span></span><time class="ink">${t}</time><button type="button" class="row-main" data-act="edit-expense" data-id="${e.id}"><span class="ink">${e.title}</span>${trip.collaborators.length > 1 && h`<small>${shortName(trip, e.paidBy)} paid</small>`}<b class="ink cost">${money(trip, e.amount)}</b></button></li>`);
     } else {
       const s = x.stop, logged = x.arrived !== null;
       line.push(h`<li class="row is-stop ${logged || s.visited ? "is-logged" : ""} ${x.skipped ? "is-skipped" : ""} ${r.current && r.current.stop === s ? "is-current" : ""} ${freshInk === s.id ? "is-fresh" : ""}"><time class="pencil">${FW.formatTime(x.start)}</time>
         ${writable ? h`<span class="mark"><button type="button" class="tick" role="checkbox" aria-checked="${String(logged || Boolean(s.visited))}" data-act="${logged || s.visited ? "log-untick" : "log-arrive"}" data-stop="${s.id}" aria-label="Arrived at ${s.name}"><i>${icon("check")}</i></button>
           ${logged ? h`<button type="button" class="ink stamped" data-act="log-times" data-stop="${s.id}" aria-label="Arrived ${FW.formatTime(x.arrived)}${x.left !== null && ", left " + FW.formatTime(x.left)}. Change the times of ${s.name}">${FW.formatTime(x.arrived)}${x.left !== null && h`<small>to ${FW.formatTime(x.left)}</small>`}</button>` : !s.visited && x.est !== null && x.est - x.start >= 5 && h`<small class="due">~${FW.formatTime(x.est)}</small>`}</span>` : h`<span></span>`}
-        <button type="button" class="row-main" data-act="open-stop" data-stop="${s.id}"><b>${s.name}</b>${x.skipped && !s.visited ? h`<small>Not logged</small>` : s.notes && !logged && h`<small class="clip">${s.notes}</small>`}</button></li>`);
+        <button type="button" class="row-main" data-act="open-stop" data-stop="${s.id}"><b>${s.name}</b>${logged && Math.abs(x.arrived - x.start) >= 5 && h`<small class="planned">Planned ${FW.formatTime(x.start)}</small>`}${x.skipped && !s.visited ? h`<small>Not logged</small>` : s.notes && !logged && h`<small class="clip">${s.notes}</small>`}</button></li>`);
     }
     return line;
   });

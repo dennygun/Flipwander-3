@@ -218,9 +218,10 @@ html:not(.is-scrolled) [data-view="home"]:has(.lead) .top::before { opacity: 0; 
 .row { display: grid; grid-template-columns: var(--a) var(--b) minmax(0, 1fr) auto; align-items: start; border-top: 1px solid var(--line); min-height: 48px; }
 .row > time { white-space: nowrap; letter-spacing: -.02em; } .row > time, .row > .stamped { padding: 12px 0 8px; font-variant-numeric: tabular-nums; line-height: 1.5; } .row > .pencil { padding-left: 12px; } .row > .ink { padding-left: 38px; font-size: var(--t3); line-height: 1.4; }
 .stamped { min-height: 48px; } .stamped small { display: block; white-space: nowrap; letter-spacing: -.02em; font-size: var(--t1); color: inherit; line-height: 1.2; }
-.row-main { display: grid; gap: 2px; justify-items: start; align-content: start; min-height: 48px; padding: 12px 16px 12px 16px; min-width: 0; text-align: left; } .row-main > * { max-width: 100%; overflow-wrap: anywhere; } .row-main b { font-weight: 700; } .row-main > .ink { font-size: var(--t3); line-height: 1.4; }
+.row-main { display: grid; gap: 2px; justify-items: start; align-content: start; min-height: 48px; padding: 12px 16px 12px 16px; min-width: 0; text-align: left; } .row-main > * { max-width: 100%; overflow-wrap: break-word; } .row-main b { font-weight: 700; } .row-main > .ink { font-size: var(--t3); line-height: 1.4; }
 .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .cost { padding: 12px 16px 0 0; font-size: var(--t3); line-height: 1.4; white-space: nowrap; }
+.is-cost .row-main { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; } .row-main .cost { grid-area: 1 / 2; padding: 0; font-weight: 600; } .planned { display: none; }
 .is-skipped b { font-weight: 500; color: var(--muted); } .is-current { background: color-mix(in srgb, var(--pen) 8%, transparent); }
 /* A ring to tap. Ticked, it fills with ink and the time stands next to it. */
 .mark { display: flex; align-items: start; min-width: 0; } .mark .ink { font-size: var(--t3); line-height: 1.4; padding: 12px 0 8px; font-variant-numeric: tabular-nums; } .mark .due { padding-top: 14px; color: var(--pencil); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.02em; }
@@ -229,7 +230,19 @@ html:not(.is-scrolled) [data-view="home"]:has(.lead) .top::before { opacity: 0; 
 .tick:active i { scale: .84; transition-duration: .08s; } @media (hover: hover) { .tick:hover i { border-color: var(--pen); } }
 .tick[aria-checked="true"] i { background: var(--pen); border-color: var(--pen); } .tick[aria-checked="true"] .ic { opacity: 1; }
 .is-fresh .tick i { animation: tick-in .4s cubic-bezier(.2, 1.4, .4, 1); } @keyframes tick-in { from { scale: .5; } } .is-fresh .tick .ic path { stroke-dasharray: 24; animation: tick-draw .3s .12s ease-out backwards; } @keyframes tick-draw { from { stroke-dashoffset: 24; } }
-.now-line { position: relative; z-index: 2; height: 0; border-top: 2px solid var(--rust); } .now-line span { position: absolute; right: 12px; top: -11px; padding: 1px 8px; border-radius: 4px; background: var(--rust); color: var(--card); font: 600 var(--t2)/1.500 var(--sans); font-variant-numeric: tabular-nums; }
+/* An upright phone: one column of times, so the words get the width. The plan is a time next to an empty ring, or a line under the name once you have been there. */
+@media (max-width: 719px) {
+  .sheet:not(.welcome-sheet) { --a: 0px; } .sheet:not(.welcome-sheet) .sheet-head, .row > span:empty { display: none; }
+  .sheet:not(.welcome-sheet) .row { grid-template-columns: var(--b) minmax(0, 1fr); } .sheet:not(.welcome-sheet) .row > * { grid-row: 1; grid-column: 1; } .sheet:not(.welcome-sheet) .row > .row-main { grid-column: 2; }
+  .sheet:not(.welcome-sheet) ol > :first-child, .sheet:not(.welcome-sheet) > :is(.sheet-tip, .sheet-empty) { border-top: 0; }
+  .row:has(.mark) > .pencil { padding-left: 38px; pointer-events: none; } .is-logged > .pencil { display: none; } .planned { display: block; }
+  .mark .due { position: absolute; left: 38px; top: 32px; padding: 0; line-height: 1.2; font-size: var(--t1); color: var(--rust); } .row { position: relative; }
+  /* The planned time belongs to its ring: tapping either one ticks the place. */
+  .tick[aria-checked="false"] { width: var(--b); } .tick[aria-checked="false"]::after { inset: 0; }
+  .is-cost .row-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; } .is-cost .row-main > .ink:first-child { flex: 1 1 8rem; } .is-cost .row-main:has(small) > .ink:first-child { flex-basis: 100%; } .is-cost .cost { margin-left: auto; }
+  .expenses button, .settle li { flex-wrap: wrap; } .expenses .grow, .settle li > span:first-child { flex: 1 1 8.5rem; } .expenses button > b, .settle li > :last-child { margin-left: auto; }
+}
+.now-line { position: relative; z-index: 2; height: 0; border-top: 2px solid var(--rust); } .now-line span { position: absolute; right: 12px; top: -1px; translate: 0 -50%; padding: 0 8px; border-radius: 4px; background: var(--rust); color: var(--card); font: 600 min(var(--t2), 16px)/22px var(--sans); font-variant-numeric: tabular-nums; }
 .sheet-foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 3px double var(--line-strong); font-weight: 600; font-variant-numeric: tabular-nums; background: var(--card); position: relative; z-index: 2; border-radius: 0 0 var(--r) var(--r); }
 .sheet-tip { padding: 12px 16px 16px calc(var(--a) + var(--b) + 16px); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t3); }
 .sheet-empty { padding: 24px 16px 24px calc(var(--a) + var(--b) + 16px); border-top: 1px solid var(--line); color: var(--muted); }

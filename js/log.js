@@ -26,7 +26,7 @@ function renderToday(view, trip) {
     <div class="cols wide-left"><div>
       ${r.isToday && nowPanel(trip, r)}
       <section class="sheet" aria-label="Log of day ${i + 1}"><div class="sheet-head" aria-hidden="true"><span>Plan</span><span>Log</span></div>
-        ${r.isToday && !r.timeline.some(x => x.kind !== "stop" || x.arrived !== null) && h`<p class="sheet-tip">Type anything below: <b class="ink">ramen 1200</b> adds an expense, <b class="ink">arrived</b> stamps the time, the rest is a note.</p>`}${r.timeline.length ? h`<ol>${logRows(trip, r, writable)}</ol>` : h`<p class="sheet-empty">Nothing planned${writable ? ". Write the first line below." : " yet."}</p>`}
+        ${r.isToday && !r.timeline.some(x => x.kind !== "stop" || x.arrived !== null) && h`<p class="sheet-tip">Type anything below: <b class="ink">ramen 1200</b> adds an expense, <b class="ink">arrived</b> ticks off the place, the rest is a note.</p>`}${r.timeline.length ? h`<ol>${logRows(trip, r, writable)}</ol>` : h`<p class="sheet-empty">Nothing planned${writable ? ". Write the first line below." : " yet."}</p>`}
         <div class="sheet-foot"><span>${r.reached} of ${plural(r.rows.length, "place")}</span><span>${money(trip, r.spent)} spent</span></div></section>
       ${writable && composer(trip, r)}</div>
     <aside>${tickets.length > 0 && h`<section class="card"><h2>Tickets for this day</h2>${tickets.map(ticketButton)}</section>`}
@@ -54,7 +54,7 @@ function nowPanel(trip, r) {
     <div class="btn-row"><button type="button" class="btn stamp-btn" data-act="log-left" data-stop="${current.stop.id}">${icon("log-out")} Leaving now</button>${late}</div>
     ${next && h`<div class="next"><p>Then</p><h3><button type="button" data-act="open-stop" data-stop="${next.stop.id}">${next.stop.name}</button></h3><p>${nextText}</p></div>`}</section>`;
   if (next) return h`<section class="now-card"><p>Next</p><h2><button type="button" data-act="open-stop" data-stop="${next.stop.id}">${next.stop.name}</button></h2><p>${nextText}</p>${code(next.stop)}
-    <div class="btn-row"><button type="button" class="btn stamp-btn" data-act="log-arrive" data-stop="${next.stop.id}">${icon("stamp")} Arrived</button>${mapsLink(next.stop, "Take me there", "btn light")}${late}${r.rows.filter(x => FW.hasCoords(x.stop)).length > 1 && navigator.geolocation && h`<button type="button" class="btn ghost" data-act="log-locate">${icon("locate-fixed")} Which stop is this?</button>`}</div></section>`;
+    <div class="btn-row"><button type="button" class="btn stamp-btn" data-act="log-arrive" data-stop="${next.stop.id}">${icon("check")} Arrived</button>${mapsLink(next.stop, "Take me there", "btn light")}${late}${r.rows.filter(x => FW.hasCoords(x.stop)).length > 1 && navigator.geolocation && h`<button type="button" class="btn ghost" data-act="log-locate">${icon("locate-fixed")} Which stop is this?</button>`}</div></section>`;
   const tomorrow = trip.days[logDay(trip) + 1], first = tomorrow && FW.daySchedule(tomorrow.stops)[0];
   return h`<section class="now-card"><h2>${r.rows.length ? "That was the plan for today" : "A free day"}</h2>${first ? h`<p>Tomorrow starts at ${FW.formatTime(first.start)}: ${first.stop.name}</p>` : h`<p>Write down how it went while you still remember.</p>`}</section>`;
 }
@@ -73,8 +73,8 @@ function logRows(trip, r, writable) {
     } else {
       const s = x.stop, logged = x.arrived !== null;
       line.push(h`<li class="row is-stop ${logged || s.visited ? "is-logged" : ""} ${x.skipped ? "is-skipped" : ""} ${r.current && r.current.stop === s ? "is-current" : ""} ${freshInk === s.id ? "is-fresh" : ""}"><time class="pencil">${FW.formatTime(x.start)}</time>
-        ${logged ? h`<button type="button" class="ink stamped" data-act="log-times" data-stop="${s.id}" aria-label="Arrived ${FW.formatTime(x.arrived)}${x.left !== null && ", left " + FW.formatTime(x.left)}. Change the times of ${s.name}">${FW.formatTime(x.arrived)}${x.left !== null && h`<small>to ${FW.formatTime(x.left)}</small>`}</button>`
-          : writable ? h`<button type="button" class="stamp" data-act="log-arrive" data-stop="${s.id}" aria-label="Stamp arrival at ${s.name}">${s.visited ? icon("check") : x.est !== null && x.est - x.start >= 5 ? h`<small>~${FW.formatTime(x.est)}</small>` : icon("stamp")}</button>` : h`<span></span>`}
+        ${writable ? h`<span class="mark"><button type="button" class="tick" role="checkbox" aria-checked="${String(logged || Boolean(s.visited))}" data-act="${logged || s.visited ? "log-untick" : "log-arrive"}" data-stop="${s.id}" aria-label="Arrived at ${s.name}"><i>${icon("check")}</i></button>
+          ${logged ? h`<button type="button" class="ink stamped" data-act="log-times" data-stop="${s.id}" aria-label="Arrived ${FW.formatTime(x.arrived)}${x.left !== null && ", left " + FW.formatTime(x.left)}. Change the times of ${s.name}">${FW.formatTime(x.arrived)}${x.left !== null && h`<small>to ${FW.formatTime(x.left)}</small>`}</button>` : !s.visited && x.est !== null && x.est - x.start >= 5 && h`<small class="due">~${FW.formatTime(x.est)}</small>`}</span>` : h`<span></span>`}
         <button type="button" class="row-main" data-act="open-stop" data-stop="${s.id}"><b>${s.name}</b>${x.skipped && !s.visited ? h`<small>Not logged</small>` : s.notes && !logged && h`<small class="clip">${s.notes}</small>`}</button></li>`);
     }
     return line;
@@ -120,7 +120,7 @@ function showLogHint() {
   const { trip, r, p } = readDraft(), t = FW.formatTime(p.minutes ?? (p.kind === "arrive" && r.isPast ? p.row.start : lineMinute(r)));
   const text = p.kind === "expense" ? h`<b>${FW.formatMoney(p.amount, p.currency, p.currency === trip.currency ? trip.currencySymbol : "")}</b> ${p.title}, ${p.category}${trip.collaborators.length > 1 && ", " + p.paidBy + " paid"}`
     : p.kind === "arrive" ? h`<b>Arrived</b> at ${p.row.stop.name}` : p.kind === "leave" ? h`<b>Left</b> ${p.row.stop.name}` : h`<b>Note</b>`;
-  el.innerHTML = h`<span>${icon({ expense: "wallet", arrive: "stamp", leave: "log-out", note: "pencil" }[p.kind])}<span>${text}, ${t}</span></span>${p.kind !== "note" ? h`<button type="button" class="link" data-act="log-as-note">Keep as a note</button>` : ""}`.s;
+  el.innerHTML = h`<span>${icon({ expense: "wallet", arrive: "circle-check", leave: "log-out", note: "pencil" }[p.kind])}<span>${text}, ${t}</span></span>${p.kind !== "note" ? h`<button type="button" class="link" data-act="log-as-note">Keep as a note</button>` : ""}`.s;
 }
 const finishLine = () => { logDraft = ""; logAsNote = false; if (listening) listening.stop(); if (document.activeElement) document.activeElement.blur(); };
 function stamp(stopId, field, minutes, message) {
@@ -210,7 +210,8 @@ on({
     closeDialog();
     undoable("Times saved", () => { const s = findStop(state.activeTripId, form.dataset.stop).stop; s.arrived = FW.stampAt(iso, a); if (l === null) delete s.left; else s.left = FW.stampAt(iso, l); });
   },
-  "clear-times": el => { closeDialog(); undoable("Removed from the log", () => { const s = findStop(state.activeTripId, el.dataset.stop).stop; delete s.arrived; delete s.left; delete s.visited; }); },
+  "clear-times": el => { closeDialog(); actions["log-untick"](el); },
+  "log-untick": el => undoable("Removed from the log", () => { const s = findStop(state.activeTripId, el.dataset.stop).stop; delete s.arrived; delete s.left; delete s.visited; }),
   "log-edit": el => {
     const e = activeTrip().log.find(x => x.id === el.dataset.id);
     const d = openDialog({ title: e.photoId ? "Photo" : "Note", size: e.photoId ? "md" : "sm", guard: true, body: h`<form class="form" data-submit="save-log" data-id="${e.id}">${e.photoId && h`<span class="log-photo is-large"><img data-log-photo="${e.photoId}" alt="${e.text}"></span><p class="small muted">Log photos are kept on this device. Save the ones you love to your photo library too.</p>`}

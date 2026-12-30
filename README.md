@@ -5,7 +5,7 @@ A travel planner that becomes a logbook: the plan in pencil, what really happene
 ## What it does
 
 - **Journeys**: all trips, with the current or next one on top.
-- **Log**: the page of the day. Tap Arrived and Leaving, and the expected times of the later stops follow. One line takes everything else: `ramen 1200 Raka` becomes an expense paid by Raka, `arrived tsukiji` stamps a stop, `14:30 $12 museum` is converted, and any other text is a note. It also takes speech and photos. Share a page as a picture. Before the trip this screen is a countdown with a readiness check.
+- **Log**: the page of the day. Tap the ring next to a place, or Arrived and Leaving, and the expected times of the later stops follow. One line takes everything else: `ramen 1200 Raka` becomes an expense paid by Raka, `arrived tsukiji` stamps a stop, `14:30 $12 museum` is converted, and any other text is a note. It also takes speech and photos. Share a page as a picture. Before the trip this screen is a countdown with a readiness check.
 - **Book**: the trip as a book. Swipe left or right to turn a page like a book, or up and down to flip it. On a computer, drag the page or use the arrow keys.
 - **Plan**: drag places into order, move them between days, see travel times and clashes, fix times, shorten the route.
 - **Map, Places, Checklist, Budget**: day routes, search, packing suggestions based on the weather, expenses in any currency, settling up.

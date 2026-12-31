@@ -22,7 +22,7 @@ function openSettings() {
       ${installPrompt && h`<section class="rows-block"><h3>Install</h3><button type="button" class="btn small" data-act="install">${icon("download")} Install FlipWander</button></section>`}
       <details><summary>Advanced</summary><form class="form" data-submit="save-advanced">${field("Google Maps API key", h`<input name="maps" type="password" autocomplete="off" value="${prefs.googleMapsApiKey}">`, "Optional. Adds live transit times and Google place search. Kept on this device.")}
         ${field("Firebase config", h`<textarea name="fb" rows="4" spellcheck="false" placeholder="Paste the config of your own Firebase project">${store.get("firebase_config") || ""}</textarea>`, "Optional. Leave empty to use the built-in FlipWander cloud.")}<div class="btn-row end"><button class="btn">Save</button></div></form></details>
-      <p class="small muted">FlipWander ${typeof FW_VERSION === "string" ? FW_VERSION : "dev"}. Maps by Esri, place search by Photon and Esri, weather by Open-Meteo, photos and descriptions by Wikimedia and Openverse, exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Exchange Rate API</a>.</p>`
+      <p class="small muted">FlipWander ${typeof FW_VERSION === "string" ? FW_VERSION : "dev"}. Maps by Esri and OpenFreeMap, place search by Photon and Esri, weather by Open-Meteo, photos and descriptions by Wikimedia and Openverse, exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Exchange Rate API</a>.</p>`
   });
 }
 /** Accepts JSON or the JavaScript snippet shown in the Firebase console. */

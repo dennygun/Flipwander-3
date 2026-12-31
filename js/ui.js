@@ -216,3 +216,28 @@ function glowAtStart() {
   addEventListener("pointerdown", aside, true);
   Promise.all([new Promise(ok => setTimeout(ok, 1100)), picture]).then(done);
 }
+
+// ------------------------------------------------------------------ small touches
+/** A strip that scrolls sideways fades on the side where there is more. */
+function fadeEdges(el) {
+  const update = () => { const x = Math.abs(el.scrollLeft), rest = el.scrollWidth - el.clientWidth - x; el.classList.toggle("more-left", x > 4); el.classList.toggle("more-right", rest > 4); };
+  el.addEventListener("scroll", () => { el.classList.add("is-moving"); update(); }, { passive: true }); update();
+}
+window.addEventListener("resize", () => $$(".tabs-scroll, .strip").forEach(el => el.dispatchEvent(new Event("scroll"))));
+/** Leaves a copy of an icon behind that blurs away, so the original can be replaced at once. */
+function iconOut(svg) {
+  const r = svg && svg.getBoundingClientRect();
+  if (!r || !r.width) return;
+  const copy = svg.cloneNode(true), s = getComputedStyle(svg);
+  copy.classList.add("icon-out"); copy.classList.remove("icon-in");
+  Object.assign(copy.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", color: s.color, strokeWidth: s.strokeWidth, opacity: s.opacity });
+  document.body.append(copy); setTimeout(() => copy.remove(), 260);
+}
+/** Runs draw(), which fills el with the named icon, and blends from the icon that was there. */
+function swapIcon(el, name, draw) {
+  const old = el.dataset.icon, changed = old && old !== name;
+  if (changed) iconOut($("svg", el));
+  draw(); el.dataset.icon = name;
+  const svg = $("svg", el);
+  if (changed && svg) svg.classList.add("icon-in");
+}

@@ -41,6 +41,7 @@ function render() {
     console.error(e);
     view.innerHTML = h`<section class="empty"><h2>This screen could not be shown</h2><p>Your journeys are safe on this device. ${e.message}</p><button class="btn primary" data-act="go" data-view="home">Back to Journeys</button></section>`.s;
   }
+  $$(".tabs-scroll, .strip", view).forEach(fadeEdges);
   setAmbient(trip); fillWeather(view); fillLogPhotos(view);
   findMissingPhotos();
 }
@@ -48,7 +49,7 @@ function renderSyncStatus() {
   const [text, ic] = SYNC_TEXT[sync.status], el = $("#syncStatus");
   if (!el) return;
   el.className = "sync is-" + sync.status;
-  el.innerHTML = h`${icon(ic)}<span>${text}</span>`.s;
+  swapIcon(el, ic, () => { el.innerHTML = h`${icon(ic)}<span>${text}</span>`.s; });
   el.title = text; el.setAttribute("aria-label", text);
 }
 const heading = (eyebrow, title, extra = "", aside = "") => h`<header class="page-head"><div>${eyebrow && h`<p class="eyebrow">${eyebrow}</p>`}<h1>${title}</h1>${extra && h`<p class="muted">${extra}</p>`}</div>${aside && h`<div class="page-tools">${aside}</div>`}</header>`;
@@ -299,7 +300,8 @@ on({
 });
 
 // ------------------------------------------------------------------ map
-const DAY_COLORS = ["#c2410c", "#1d4ed8", "#047857", "#a16207", "#7c3aed", "#be185d"];
+// One OKLCH lightness (.53) for all, so no day looks heavier than another. Written as hex because the maps read them too.
+const DAY_COLORS = ["#ba3900", "#2c5fdd", "#008053", "#955e02", "#7549d2", "#c01a5e"];
 let theMap = null, leafletLoading = null;
 const loadLeaflet = () => typeof L !== "undefined" ? Promise.resolve() : leafletLoading || (leafletLoading = loadScript("vendor/leaflet.js").catch(e => { leafletLoading = null; throw e; }));
 /** The places and lines to draw, the same for both maps. */

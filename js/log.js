@@ -118,11 +118,12 @@ function readDraft() {
 function showLogHint() {
   const el = $("#logHint");
   if (!el) return;
-  if (!logDraft.trim()) { el.innerHTML = ""; return; }
+  if (!logDraft.trim()) { el.innerHTML = ""; el.dataset.icon = ""; return; }
   const { trip, r, p } = readDraft(), t = FW.formatTime(p.minutes ?? (p.kind === "arrive" && r.isPast ? p.row.start : lineMinute(r)));
   const text = p.kind === "expense" ? h`<b>${FW.formatMoney(p.amount, p.currency, p.currency === trip.currency ? trip.currencySymbol : "")}</b> ${p.title}, ${p.category}${trip.collaborators.length > 1 && ", " + p.paidBy + " paid"}`
     : p.kind === "arrive" ? h`<b>Arrived</b> at ${p.row.stop.name}` : p.kind === "leave" ? h`<b>Left</b> ${p.row.stop.name}` : h`<b>Note</b>`;
-  el.innerHTML = h`<span>${icon({ expense: "wallet", arrive: "circle-check", leave: "log-out", note: "pencil" }[p.kind])}<span>${text}, ${t}</span></span>${p.kind !== "note" ? h`<button type="button" class="link" data-act="log-as-note">Keep as a note</button>` : ""}`.s;
+  const ic = { expense: "wallet", arrive: "circle-check", leave: "log-out", note: "pencil" }[p.kind];
+  swapIcon(el, ic, () => { el.innerHTML = h`<span>${icon(ic)}<span>${text}, ${t}</span></span>${p.kind !== "note" ? h`<button type="button" class="link" data-act="log-as-note">Keep as a note</button>` : ""}`.s; });
 }
 const finishLine = () => { logDraft = ""; logAsNote = false; if (listening) listening.stop(); if (document.activeElement) document.activeElement.blur(); };
 function stamp(stopId, field, minutes, message) {
@@ -213,7 +214,7 @@ on({
     undoable("Times saved", () => { const s = findStop(state.activeTripId, form.dataset.stop).stop; s.arrived = FW.stampAt(iso, a); if (l === null) delete s.left; else s.left = FW.stampAt(iso, l); });
   },
   "clear-times": el => { closeDialog(); actions["log-untick"](el); },
-  "log-untick": el => undoable("Removed from the log", () => { const s = findStop(state.activeTripId, el.dataset.stop).stop; delete s.arrived; delete s.left; delete s.visited; }),
+  "log-untick": el => { iconOut($("svg", el)); undoable("Removed from the log", () => { const s = findStop(state.activeTripId, el.dataset.stop).stop; delete s.arrived; delete s.left; delete s.visited; }); },
   "log-edit": el => {
     const e = activeTrip().log.find(x => x.id === el.dataset.id);
     const d = openDialog({ title: e.photoId ? "Photo" : "Note", size: e.photoId ? "md" : "sm", guard: true, body: h`<form class="form" data-submit="save-log" data-id="${e.id}">${e.photoId && h`<span class="log-photo is-large"><img data-log-photo="${e.photoId}" alt="${e.text}"></span><p class="small muted">Log photos are kept on this device. Save the ones you love to your photo library too.</p>`}

@@ -454,6 +454,22 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
 #ambient, .leaf { background: radial-gradient(80vmax 56vmax at 88% -8%, var(--sun), transparent 72%), radial-gradient(72vmax 64vmax at -12% 48%, var(--sky), transparent 72%), var(--paper); }
 /* Blurred while tiny, then enlarged: the same soft light for a fraction of the work. */
 #ambient img { position: absolute; left: 0; top: 0; width: 10%; height: 10%; object-fit: cover; transform-origin: 0 0; transform: scale(10); filter: blur(6px) saturate(120%); mix-blend-mode: color; opacity: .3; }
+/* A journey in the colours of Sanzo Wada (js/palettes.js): only hue and strength change, lightness is the same as above. */
+[data-wada] {
+  --paper: oklch(.947 .016 var(--w-paper)); --card: oklch(.984 .008 var(--w-paper)); --sunk: oklch(.917 .022 var(--w-paper)); --ink: oklch(.236 .017 var(--w-key)); --muted: oklch(.458 .019 var(--w-key)); --pencil: oklch(.501 .019 var(--w-key));
+  --green: oklch(.382 var(--w-deep) var(--w-key)); --accent: var(--green); --cover: oklch(.342 var(--w-deep) var(--w-key)); --sage: oklch(.895 .034 var(--w-paper)); --on-green: oklch(.984 .008 var(--w-paper));
+  --glass: oklch(.984 .008 var(--w-paper) / .8); --thick: oklch(.984 .008 var(--w-paper) / .93); --sun: oklch(.935 .06 var(--w-glow)); --sky: oklch(.915 .04 var(--w-paper));
+}
+[data-theme="dark"][data-wada] {
+  --paper: oklch(.185 .013 var(--w-key)); --card: oklch(.24 .017 var(--w-key)); --sunk: oklch(.285 .02 var(--w-key)); --raised: oklch(.3 .02 var(--w-key)); --ink: oklch(.942 .012 var(--w-paper)); --muted: oklch(.744 .02 var(--w-key)); --pencil: oklch(.744 .02 var(--w-key));
+  --green: oklch(.487 var(--w-deep) var(--w-key)); --accent: oklch(.818 var(--w-soft) var(--w-key)); --cover: oklch(.313 var(--w-deep) var(--w-key)); --sage: oklch(.323 .03 var(--w-key));
+  --glass: oklch(.27 .018 var(--w-key) / .8); --thick: oklch(.29 .018 var(--w-key) / .96); --sun: oklch(.31 .035 var(--w-glow)); --sky: oklch(.265 .03 var(--w-key));
+}
+[data-theme="dark"][data-wada] :is(.dlg, .ghost) { --card: oklch(.34 .021 var(--w-key)); --sunk: oklch(.35 .022 var(--w-key)); --sage: oklch(.37 .032 var(--w-key)); }
+.swatch { display: flex; width: 64px; height: 8px; border-radius: 4px; overflow: hidden; } .swatch i { flex: 1; } .cover-title .swatch { width: 96px; height: 12px; }
+.wadas { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(28%, 5.5rem), 1fr)); gap: 8px; margin-bottom: 16px; }
+.wada { display: grid; gap: 0; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); text-align: left; } .wada .swatch { width: 100%; height: 64px; margin-bottom: 8px; border-radius: 8px; } .wada b { font: 600 var(--t2)/1.3 var(--sans); } .wada small { color: var(--muted); }
+.wada[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 [data-light="dawn"] { --sun: #ffdcc0; --sky: #dbe3f3; } [data-light="dusk"] { --sun: #ffd3ab; --sky: #e6d6e8; } [data-light="night"] { --sun: #d3dbf1; --sky: #cbdedb; }
 [data-theme="dark"] { --sun: #2b3524; --sky: #16292c; } [data-theme="dark"][data-light="dawn"] { --sun: #3a2a22; --sky: #1b2436; } [data-theme="dark"][data-light="dusk"] { --sun: #402a1c; --sky: #2a1f33; } [data-theme="dark"][data-light="night"] { --sun: #1c2540; --sky: #112827; }
 

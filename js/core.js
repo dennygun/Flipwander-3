@@ -137,6 +137,7 @@
     t.currency = str(t.currency, "IDR").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "IDR";
     t.currencySymbol = str(t.currencySymbol).slice(0, 6) || (CURRENCIES[t.currency] || [t.currency + " "])[0];
     t.coverImage = cleanImage(t.coverImage);
+    if ("palette" in t && !(Number.isInteger(t.palette) && t.palette > 0)) delete t.palette;
     t.collaborators = [...new Set((Array.isArray(t.collaborators) ? t.collaborators : []).filter(x => typeof x === "string" && x.trim()).map(x => x.trim().slice(0, 60)))];
     if (!t.collaborators.length) t.collaborators = ["You"];
     t.days = uniqueIds(objects(t.days), "day_").map((d, i) => ({

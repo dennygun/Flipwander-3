@@ -19,6 +19,7 @@ function render() {
   const theme = prefs.theme === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : prefs.theme;
   document.documentElement.dataset.theme = theme;
   document.body.dataset.view = state.activeView;
+  wearPalette(paletteOf(state.activeView === "home" ? state.trips.find(t => liveDay(t) >= 0) : trip));
   if (trip) { const live = liveDay(trip), shown = state.activeView === "map" ? state.mapScope : state.activeDayIndex; if (clockTrip !== trip.id || shown === live || shown !== clockDay) { clockDay = live; clockTrip = trip.id; } }
   $('meta[name="theme-color"]').content = theme === "dark" ? "#161b18" : "#f8fbf5";
   document.title = trip && state.activeView !== "home" ? trip.title + " · FlipWander" : "FlipWander";
@@ -121,7 +122,7 @@ function renderHome(view) {
     .sort((a, b) => rank[a.m.status] - rank[b.m.status] || (a.m.status === "complete" ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start)));
   const lead = ["active", "upcoming"].includes(all[0].m.status) ? all[0] : null, rest = all.filter(x => x !== lead);
   const card = ({ trip, m, live }) => h`<article class="trip-card"><button type="button" class="trip-open" data-act="open-trip" data-trip="${trip.id}">${live >= 0 && trip.days[live].stops.length ? dayMosaic(trip.days[live]) : mosaic(trip, 3)}
-    <span class="trip-text"><span class="chip is-${m.status}">${m.status === "upcoming" ? countdown(m) : live >= 0 ? "Day " + (live + 1) + " of " + trip.days.length : STATUS[m.status]}</span><b class="trip-title">${trip.title}</b><small>${trip.dates || plural(trip.days.length, "day")} · ${plural(trip.days.reduce((n, d) => n + d.stops.length, 0), "place")}</small></span></button>
+    <span class="trip-text"><span class="chip is-${m.status}">${m.status === "upcoming" ? countdown(m) : live >= 0 ? "Day " + (live + 1) + " of " + trip.days.length : STATUS[m.status]}</span><b class="trip-title">${trip.title}</b>${paletteOf(trip) && swatch(paletteOf(trip))}<small>${trip.dates || plural(trip.days.length, "day")} · ${plural(trip.days.reduce((n, d) => n + d.stops.length, 0), "place")}</small></span></button>
     <button type="button" class="icon-btn trip-menu" data-act="menu" data-trip="${trip.id}" aria-label="Options for ${trip.title}">${icon("ellipsis")}</button></article>`;
   const group = (title, list) => list.length ? h`<section class="block"><h2>${title}</h2><div class="trip-grid">${list.map(card)}</div></section>` : "";
   const on = lead && lead.live >= 0, today = on && FW.dayRecord(lead.trip, lead.live);

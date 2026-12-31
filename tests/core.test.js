@@ -210,3 +210,10 @@ test("import: dates are taken out of day titles", () => {
   assert.deepEqual(r.days.map(d => d.title), ["Fukuoka", "Ubud", "Day 3", "Old town (north)"]);
   assert.equal(r.startDate, "2027-02-20");
 });
+
+test("a journey keeps its colours, also when shared", () => {
+  const t = FW.normalizeTrip({ id: "a", palette: 156 });
+  assert.equal(t.palette, 156);
+  assert.equal(FW.shareableTrip(t).palette, 156);
+  assert.ok(!("palette" in FW.normalizeTrip({ id: "a", palette: "red;}" })));
+});

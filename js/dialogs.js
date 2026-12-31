@@ -280,12 +280,18 @@ on({
     await takeBackup("before deleting " + t.title);
     undoable("Journey deleted", () => { state.trips = state.trips.filter(x => x.id !== t.id); state.activeView = "home"; });
   },
+  palettes: () => openPalettes(),
+  "set-palette": el => {
+    const no = Number(el.dataset.no), id = state.activeTripId;
+    $$(".wada", el.parentElement).forEach(b => b.setAttribute("aria-pressed", String(b === el)));
+    if ((findTrip(id).palette || 0) !== no) undoable(no ? "Now in " + PALETTES.find(p => p.no === no).name.toLowerCase() : "Back to FlipWander green", () => { const t = findTrip(id); if (no) t.palette = no; else delete t.palette; });
+  },
   menu: el => {
     const trip = findTrip(el.dataset.trip) || activeTrip(); if (!trip) return;
     const x = 'data-trip="' + trip.id + '"';
     if (el.dataset.trip && el.dataset.trip !== state.activeTripId) { state.activeTripId = trip.id; savePosition(); }
     openDialog({ title: trip.title, eyebrow: "Journey", size: "sm", cls: "menu", body: h`<div class="menu-grid">${NAV.slice(5).map(n => h`<button type="button" class="menu-close" data-act="open-trip" data-view="${n.view}" ${raw(x)}>${icon(n.icon)}<span>${n.label}</span></button>`)}<button type="button" class="menu-close" data-act="wallet">${icon("ticket")}<span>Wallet</span></button></div>
-      ${menuItem("edit-trip", "pencil", "Edit journey", x)}${menuItem("share", "share-2", "Share")}${menuItem("offline-pack", "download", "Save for offline")}${menuItem("ics", "calendar-plus", "Add to calendar")}${menuItem("print", "printer", "Print or save as PDF")}${menuItem("duplicate-trip", "copy", "Duplicate", x)}${menuItem("delete-trip", "trash-2", "Delete journey", x, true)}<hr>${menuItem("new-trip", "plus", "New journey")}${menuItem("settings", "settings", "Settings")}` });
+      ${menuItem("edit-trip", "pencil", "Edit journey", x)}${menuItem("palettes", "palette", "Colours")}${menuItem("share", "share-2", "Share")}${menuItem("offline-pack", "download", "Save for offline")}${menuItem("ics", "calendar-plus", "Add to calendar")}${menuItem("print", "printer", "Print or save as PDF")}${menuItem("duplicate-trip", "copy", "Duplicate", x)}${menuItem("delete-trip", "trash-2", "Delete journey", x, true)}<hr>${menuItem("new-trip", "plus", "New journey")}${menuItem("settings", "settings", "Settings")}` });
   }
 });
 /** A first cover picture for a new trip, from its destination. */

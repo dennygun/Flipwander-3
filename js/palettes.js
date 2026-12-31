@@ -38,6 +38,11 @@ const PALETTES = [
   { no: 296, name: "Raw umber", colors: ["#f5ecc2", "#d8a37b", "#71502f", "#34454c"], key: 65, deep: 0.065, soft: 0.049, paper: 97, glow: 58 }
 ];
 const paletteOf = trip => trip && PALETTES.find(p => p.no === trip.palette) || null;
+/** Colours for a new journey: the combination used least so far. The order keeps neighbours far apart, so two trips in a row never look alike. */
+function nextPalette() {
+  const used = no => state.trips.filter(t => t.palette === no).length;
+  return [302, 263, 156, 294, 273, 151, 296, 338, 174, 126, 243].reduce((best, no) => used(no) < used(best) ? no : best);
+}
 /** Dresses the whole page in a journey's colours, or in FlipWander's own green. */
 function wearPalette(p) {
   const root = document.documentElement;

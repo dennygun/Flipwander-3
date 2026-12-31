@@ -109,7 +109,7 @@ on({
   "import-create": async form => {
     const v = formData(form), t = readTrip;
     t.title = v.title.trim() || t.title; t.startDate = FW.isIsoDate(v.start) ? v.start : "";
-    closeAllDialogs(); state.trips.unshift(t); saveState();
+    if (!t.palette) t.palette = nextPalette(); closeAllDialogs(); state.trips.unshift(t); saveState();
     go({ activeTripId: t.id, activeView: "edit", activeDayIndex: 0, mapScope: "all" });
     if (!navigator.onLine) return toast("Imported. Open the map when online to find the places.");
     toast("Imported. Finding the places on the map…");

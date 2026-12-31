@@ -178,7 +178,7 @@ on({
   "open-trip": el => { const v = el.dataset.view || "flip"; go({ activeTripId: el.dataset.trip, activeView: v, ...startingDay(findTrip(el.dataset.trip), v) }); },
   "pick-trip": el => go({ activeTripId: el.value, ...startingDay(findTrip(el.value), state.activeView) }),
   "open-stop": el => { if (el.dataset.trip) { state.activeTripId = el.dataset.trip; } openStop(el.dataset.stop); },
-  sample: () => { const t = sampleTrip(); state.trips.unshift(t); saveState(); go({ activeTripId: t.id, activeView: "today", activeDayIndex: 0, bookPageIndex: 0 }); }
+  sample: () => { const t = sampleTrip(); t.palette = nextPalette(); state.trips.unshift(t); saveState(); go({ activeTripId: t.id, activeView: "today", activeDayIndex: 0, bookPageIndex: 0 }); }
 });
 
 on({ "go-day": el => go({ activeView: "edit", activeDayIndex: Number(el.dataset.day) }) });

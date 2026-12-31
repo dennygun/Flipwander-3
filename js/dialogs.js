@@ -245,7 +245,7 @@ on({
     const base = { title: v.title.trim(), subtitle: v.subtitle.trim(), startDate: start, collaborators: people.length ? people : ["You"], currency: v.currency, currencySymbol: (FW.CURRENCIES[v.currency] || [v.currency + " "])[0], budgetTarget: Number(v.budget) || 0 };
     const blank = i => ({ id: newId("day" + i), title: i ? "Day " + (i + 1) : "Arrival", editorialNote: "", stops: [] });
     if (!d.tripId) {
-      const trip = FW.normalizeTrip({ id: "trip_" + Date.now(), ...base, coverImage: "", days: Array.from({ length: count || 1 }, (_, i) => blank(i)), checklist: [{ id: "ck1", text: "Confirm flights and hotel", category: "Bookings", done: false }], expenses: [] });
+      const trip = FW.normalizeTrip({ id: "trip_" + Date.now(), ...base, palette: nextPalette(), coverImage: "", days: Array.from({ length: count || 1 }, (_, i) => blank(i)), checklist: [{ id: "ck1", text: "Confirm flights and hotel", category: "Bookings", done: false }], expenses: [] });
       d.close(); closeAllDialogs(); state.trips.unshift(trip); saveState();
       go({ activeTripId: trip.id, activeView: "edit", activeDayIndex: 0, mapScope: "all" });
       return findCover(trip.id);
@@ -270,7 +270,7 @@ on({
   },
   "duplicate-trip": el => {
     const src = findTrip(el.dataset.trip) || activeTrip(), c = cleanCopy(src);
-    Object.assign(c, { id: "trip_" + Date.now(), title: c.title + " (copy)", startDate: "", dates: FW.dateRangeLabel("", c.days.length), expenses: [], travelWallet: [], log: [] });
+    Object.assign(c, { id: "trip_" + Date.now(), title: c.title + " (copy)", palette: nextPalette(), startDate: "", dates: FW.dateRangeLabel("", c.days.length), expenses: [], travelWallet: [], log: [] });
     c.checklist.forEach(x => { x.done = false; }); c.days.forEach(d => d.stops.forEach(s => { delete s.visited; delete s.arrived; delete s.left; }));
     state.trips.unshift(FW.normalizeTrip(c)); saveState(); go({ activeTripId: c.id, activeView: "edit", activeDayIndex: 0 }); toast("Copied. Set new dates when you are ready.");
   },

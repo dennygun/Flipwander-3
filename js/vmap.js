@@ -109,11 +109,40 @@ async function mountGl(el, stops, routes, onFail) {
     else { const src = gl.map.getSource("routes"); if (src) src.setData(routes); else gl.map.once("style.load", () => gl && gl.map.getSource("routes").setData(routes)); }
   }
   const me = gl, map = me.map, at = s => [s.lng, s.lat], got = vtGot, failed = vtFailed;
-  for (const p of me.pins) p.marker.remove();
   if (me.popup) me.popup.remove();
+  for (const p of me.pins) p.marker.remove();
+  me.open = null;
+  // Places that would cover each other share one pin until you zoom in. The place you opened always keeps its own.
+  const group = () => {
+    if (gl !== me) return;
+    for (const m of me.groups || []) m.remove();
+    me.groups = [];
+    const near = map.getZoom() < 17 ? 26 : 0, sets = [];
+    for (const pin of me.pins) {
+      const p = map.project(at(pin.stop)), set = pin !== me.open && sets.find(s => s.open !== true && Math.hypot(s.p.x - p.x, s.p.y - p.y) < near);
+      if (set) set.pins.push(pin); else sets.push({ p, pins: [pin], open: pin === me.open });
+    }
+    for (const { pins } of sets) {
+      for (const pin of pins) pin.marker.getElement().hidden = pins.length > 1;
+      if (pins.length < 2) continue;
+      const b = document.createElement("button"), one = pins.every(x => x.color === pins[0].color), text = pins.length === 2 ? pins.map(x => x.label).join(", ") : pins.length + " places";
+      b.type = "button"; b.className = "pin gl-pin gl-group"; b.title = pins.map(x => x.stop.name).join(", "); b.setAttribute("aria-label", "Zoom in on " + b.title);
+      b.innerHTML = h`<i style="background:${one ? pins[0].color : "#3f4a44"}">${text}</i>`.s;
+      b.addEventListener("click", e => {
+        e.stopPropagation();
+        const box = new ml.LngLatBounds(); pins.forEach(x => box.extend(at(x.stop)));
+        map.fitBounds(box, { padding: { left: 72, top: 128, right: 40, bottom: 64 }, maxZoom: 17, duration: 800 });
+      });
+      me.groups.push(new ml.Marker({ element: b }).setLngLat([pins.reduce((n, x) => n + x.stop.lng, 0) / pins.length, pins.reduce((n, x) => n + x.stop.lat, 0) / pins.length]).addTo(map));
+    }
+  };
+  if (me.group) map.off("moveend", me.group);
+  me.group = group; map.on("moveend", group);
   const open = pin => {
     if (me.popup) me.popup.remove();
+    me.open = pin; pin.marker.getElement().classList.add("is-open"); group();
     me.popup = new ml.Popup({ offset: 18, maxWidth: "260px", focusAfterOpen: false }).setLngLat(at(pin.stop)).setHTML(pin.html).addTo(map);
+    me.popup.on("close", () => { pin.marker.getElement().classList.remove("is-open"); if (me.open === pin) { me.open = null; group(); } });
   };
   me.pins = stops.map(x => {
     const b = document.createElement("button"); b.type = "button"; b.className = "pin gl-pin"; b.title = x.stop.name; b.innerHTML = h`<i style="background:${x.color}">${x.label}</i>`.s;
@@ -121,7 +150,7 @@ async function mountGl(el, stops, routes, onFail) {
     b.setAttribute("aria-label", x.stop.name); b.addEventListener("click", e => {
       e.stopPropagation();
       // Touch areas of close pins overlap, so a tap goes to the pin whose centre is nearest. The keyboard has no position (detail 0).
-      const far = q => { const r = q.marker.getElement().getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };
+      const far = q => { const r = q.marker.getElement().getBoundingClientRect(); return !r.width ? Infinity : Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };
       open(e.detail ? me.pins.reduce((a, q) => far(q) < far(a) ? q : a, pin) : pin);
     });
     return pin;
@@ -133,6 +162,7 @@ async function mountGl(el, stops, routes, onFail) {
     const box = new ml.LngLatBounds(); stops.forEach(x => box.extend(at(x.stop)));
     if (stops.length) map.fitBounds(box, { padding: { left: 72, top: 128, right: 40, bottom: 64 }, maxZoom: stops.length > 1 ? 16 : 14, pitch: 0, bearing: 0, duration: fresh ? 0 : 1100 }); else map.jumpTo({ center: [115, 15], zoom: 2 });
   }
+  group();
   map.once("idle", () => { if (gl === me && vtGot === got && vtFailed > failed && el.isConnected) onFail(); });
   return {
     remove() { if (gl !== me) return; clearTimeout(me.timer); me.timer = setTimeout(() => { if (gl === me && !me.box.isConnected) dropGl(); }, 20000); },

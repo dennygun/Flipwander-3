@@ -193,7 +193,7 @@ function renderPlan(view, trip) {
         <p class="facts">${weatherChip(trip, i)}<span>${plural(day.stops.length, "place")}</span>${total.minutes > 0 && h`<span>${FW.formatDuration(total.minutes)} travelling, ${total.km} km</span>`}${cost > 0 && h`<span>${money(trip, cost)}</span>`}</p></div>
         <button type="button" class="icon-btn" data-act="day-menu" aria-label="Day options">${icon("ellipsis")}</button></header>
       ${issues > 0 && h`<div class="notice">${icon("triangle-alert")}<p><b>${issues === 1 ? "One timing clash" : issues + " timing clashes"}.</b> Some stops start before you can get there.</p><button type="button" class="btn small" data-act="retime">Fix times</button></div>`}
-      ${rows.length ? h`<ol class="stops" id="stops">${rows.map((r, n) => h`<li data-id="${r.stop.id}"><article class="stop"><time><b>${FW.formatTime(r.start)}</b><span>${FW.formatDuration(r.stop.durationMin)}</span></time>
+      ${rows.length ? h`<ol class="stops" id="stops">${rows.map((r, n) => h`<li data-id="${r.stop.id}"><article class="stop"><time><b>${FW.formatTime(r.start)}</b><span>${FW.formatDuration(r.stop.durationMin).replace(/(\d) /g, "$1\u00a0")}</span></time>
           <button type="button" class="stop-main" data-act="open-stop" data-stop="${r.stop.id}">${photo(stopPhoto(r.stop), r.stop.category)}<span><b>${r.stop.name}</b><small>${r.stop.category}${r.stop.cost > 0 && " · " + money(trip, r.stop.cost)}${!FW.hasCoords(r.stop) && h` · <i>not on the map</i>`}</small>${r.stop.notes && h`<span class="note">${r.stop.notes}</span>`}</span></button>
           <span class="stop-tools"><button type="button" class="icon-btn" data-act="stop-menu" data-stop="${r.stop.id}" aria-label="Options for ${r.stop.name}">${icon("ellipsis")}</button><button type="button" class="icon-btn grip" data-grip aria-label="Move ${r.stop.name}, use the arrow keys">${icon("grip-vertical")}</button></span></article>${leg(r)}</li>`)}</ol>`
         : h`<div class="empty">${icon("map-pin-plus")}<h2>A blank page</h2><p>Add the first place for this day.</p></div>`}
@@ -281,7 +281,7 @@ let placeFilter = { q: "", cat: "" };
 function renderPlaces(view, trip) {
   const all = trip.days.flatMap((day, d) => day.stops.map(stop => ({ stop, day, d }))), cats = FW.CATEGORIES.filter(c => all.some(x => x.stop.category === c));
   if (!cats.includes(placeFilter.cat)) placeFilter.cat = "";
-  view.innerHTML = h`${heading("The place collection", "Every place, at a glance", "", h`<button type="button" class="btn primary" data-act="add-stop">${icon("plus")} Add a place</button>`)}
+  view.innerHTML = h`${heading(plural(trip.days.flatMap(d => d.stops).length, "place"), "Places", "", h`<button type="button" class="btn primary" data-act="add-stop">${icon("plus")} Add a place</button>`)}
     <div class="filters"><label class="search">${icon("search")}<input type="search" data-input="filter-places" value="${placeFilter.q}" placeholder="Search places and notes" aria-label="Search places and notes"></label>
       ${cats.length > 1 && h`<div class="chips">${["", ...cats].map(c => h`<button type="button" class="chip-btn" data-act="filter-cat" data-cat="${c}" aria-pressed="${String(c === placeFilter.cat)}">${c || "All"}</button>`)}</div>`}</div>
     <div id="placeGrid"></div>`.s;
@@ -344,7 +344,7 @@ async function mountMap(el, trip, scope) {
     here: (lat, lng) => { if (dot) dot.remove(); dot = L.circleMarker([lat, lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }).bindPopup("You are here").addTo(map); map.setView([lat, lng], 15); }
   };
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles &copy; Esri", maxZoom: 19 }).addTo(map);
-  for (const { stop: s, color, label, html } of stops) pins.set(s.id, L.marker([s.lat, s.lng], { title: s.name, alt: s.name, icon: L.divIcon({ className: "pin", iconSize: [30, 30], iconAnchor: [15, 15], html: '<i style="background:' + color + '">' + label + "</i>" }) }).bindPopup(html).addTo(map));
+  for (const { stop: s, color, label, html } of stops) pins.set(s.id, L.marker([s.lat, s.lng], { title: s.name, alt: s.name, icon: L.divIcon({ className: "pin", iconSize: [30, 30], iconAnchor: [15, 15], html: '<i style="background:' + color + '">' + label + "</i>" }) }).bindPopup(html).on("popupopen popupclose", e => { const pin = e.target.getElement(); if (pin) pin.classList.toggle("is-open", e.type === "popupopen"); }).addTo(map));
   for (const l of lines) L.polyline(l.at, l.between ? { color: "#7b8379", weight: 2, dashArray: "4 6" } : { color: l.color, weight: 4, opacity: .85 }).addTo(map);
   if (stops.length > 1) map.fitBounds(stops.map(x => [x.stop.lat, x.stop.lng]), { paddingTopLeft: [56, 40], paddingBottomRight: [40, 40], maxZoom: 16 });
   else map.setView(stops.length ? [stops[0].stop.lat, stops[0].stop.lng] : [15, 115], stops.length ? 14 : 3);
@@ -445,7 +445,7 @@ on({
 function renderBudget(view, trip) {
   const b = FW.budgetSummary(trip), { balances, transfers } = FW.settleUp(trip), people = trip.collaborators.length, over = b.target && b.spent > b.target;
   const byDate = [...trip.expenses].sort((a, c) => (c.date || "").localeCompare(a.date || "")), dates = [...new Set(byDate.map(e => e.date || ""))];
-  view.innerHTML = h`${heading("The trip ledger", "Budget", "", h`<button type="button" class="btn" data-act="csv">${icon("download")} CSV</button><button type="button" class="btn primary" data-act="add-expense">${icon("plus")} Add expense</button>`)}
+  view.innerHTML = h`${heading(plural(trip.expenses.length, "expense"), "Budget", "", h`<button type="button" class="btn" data-act="csv">${icon("download")} Export</button><button type="button" class="btn primary" data-act="add-expense">${icon("plus")} Add expense</button>`)}
     <div class="cols"><div>
       <section class="card spend"><p class="eyebrow">Spent so far</p><p class="huge">${money(trip, b.spent)}</p><p class="muted" id="homeTotal"></p>
         ${b.target ? h`<div class="bar ${over ? "is-over" : ""}" role="img" aria-label="${Math.round(b.spent / b.target * 100)}% of budget used"><i style="width:${Math.min(100, b.spent / b.target * 100)}%"></i></div><p class="small">${over ? h`<strong>${money(trip, b.spent - b.target)} over</strong> your ${money(trip, b.target)} budget` : h`${money(trip, b.target - b.spent)} left of ${money(trip, b.target)}`} <button type="button" class="link" data-act="edit-trip">Change</button></p>` : h`<p class="small"><button type="button" class="link" data-act="edit-trip">Set a budget</button> to see what is left.</p>`}

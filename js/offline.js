@@ -13,6 +13,15 @@ function packTiles(trip, limit = 260) {
   }
   return [...urls];
 }
+/** The same area for the new map, whose streets stay sharp when zoomed in further than the last stored level. */
+function packVector(trip, limit = 320) {
+  const urls = new Set(), pts = trip.days.flatMap(d => d.stops).filter(FW.hasCoords);
+  for (const pad of [0, 1]) for (const z of [0, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) for (const p of pts) {
+    const n = 2 ** z, r = p.lat * Math.PI / 180, x = Math.floor((p.lng + 180) / 360 * n), y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
+    for (let dx = -pad; dx <= pad; dx++) for (let dy = -pad; dy <= pad; dy++) if (y + dy >= 0 && y + dy < n && urls.size < limit) urls.add(vtKey(z, (x + dx + n) % n, y + dy));
+  }
+  return [...urls];
+}
 const packPhotos = trip => [...new Set([tripCover(trip), ...tripPhotos(trip).map(p => p.url)])].filter(u => /^https:/.test(u)).slice(0, 120);
 let packing = false;
 function openOffline() {
@@ -32,19 +41,21 @@ on({
     if (packing) return;
     if (!("caches" in window) || !navigator.serviceWorker) return toast("This browser cannot store files for offline use");
     if (!navigator.onLine) return toast("Connect to the internet first");
-    const trip = findTrip(topDialog().tripId), photos = packPhotos(trip), tiles = packTiles(trip), todo = photos.concat(tiles), bar = $("#packBar"), info = $("#packInfo");
+    const trip = findTrip(topDialog().tripId), photos = packPhotos(trip), tiles = prefs.newMap ? packVector(trip) : packTiles(trip), todo = photos.concat(tiles), bar = $("#packBar"), info = $("#packInfo");
     packing = true; el.disabled = true; bar.hidden = false;
+    // The map only asks for its second file when it is first shown, which may be without a signal.
+    if (prefs.newMap) await Promise.all([loadMapLibre(), fetch("vendor/maplibre-gl-worker.mjs")]).catch(() => {});
     let done = 0, failed = 0, images = 0;
     try {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      const cache = await caches.open(packCache(trip.id)), keep = new Set(todo);
+      const cache = await caches.open(packCache(trip.id)), keep = new Set([...photos, ...packTiles(trip), ...packVector(trip)]);
       for (const r of await cache.keys()) if (!keep.has(r.url)) await cache.delete(r);
       const work = async () => {
         for (let url; (url = todo.shift());) {
           try {
             if (!(await cache.match(url))) {
               const img = photos.includes(url);
-              const res = await fetch(url, { mode: "cors", credentials: "omit" }).catch(() => fetch(url, { mode: "no-cors", credentials: "omit" }));
+              const res = url.startsWith(VT) ? await vtDownload(url) : await fetch(url, { mode: "cors", credentials: "omit" }).catch(() => fetch(url, { mode: "no-cors", credentials: "omit" }));
               if (!res.ok && res.type !== "opaque") throw new Error(res.status);
               await cache.put(url, res); if (img) images++;
             } else if (photos.includes(url)) images++;

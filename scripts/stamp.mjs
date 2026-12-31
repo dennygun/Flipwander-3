@@ -13,8 +13,8 @@ const walk = dir => readdirSync(dir).flatMap(n => { const p = join(dir, n); retu
 const files = walk(out).map(p => relative(out, p).split(sep).join("/")).sort(), hash = createHash("sha256");
 for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
 const date = new Date().toISOString().slice(0, 10).replaceAll("-", "."), version = date + "-" + hash.digest("hex").slice(0, 7);
-// The PDF reader is large and only used for imports, so it is stored the first time it is needed.
-const precache = files.filter(f => !/^(index\.html|sw\.js)$|\.md$|^vendor\/pdf\./.test(f));
+// The PDF reader and the new map are large and not used by everyone, so they are stored the first time they are needed.
+const precache = files.filter(f => !/^(index\.html|sw\.js)$|\.md$|^vendor\/(pdf|maplibre-gl)/.test(f));
 
 const edit = (file, pairs) => {
   let text = readFileSync(join(out, file), "utf8");

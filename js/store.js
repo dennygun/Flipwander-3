@@ -16,7 +16,7 @@ let state = {
   user: null, trips: [], activeTripId: "", activeDayIndex: -1, bookPageIndex: 0, activeView: "home",
   mapScope: "all", flipDirection: "none"
 };
-let prefs = { theme: "auto", homeCurrency: "IDR", googleMapsApiKey: "", shares: {} };
+let prefs = { theme: "auto", homeCurrency: "IDR", googleMapsApiKey: "", newMap: false, shares: {} };
 
 // ------------------------------------------------------------------ device storage
 const store = {

@@ -10,7 +10,9 @@ const INDEX = new URL("./", self.registration.scope).href;
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(APP);
   // All or nothing: a half-stored version would mix old and new files.
-  await cache.addAll([INDEX, ...FILES].map(url => new Request(url, { cache: "reload" })));
+  // Someone who uses the new map keeps it offline after an update too.
+  const map = ["vendor/maplibre-gl.css", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs"], used = await caches.match(new URL(map[1], INDEX).href);
+  await cache.addAll([INDEX, ...FILES, ...(used ? map : [])].map(url => new Request(url, { cache: "reload" })));
 })()));
 
 self.addEventListener("activate", event => event.waitUntil((async () => {

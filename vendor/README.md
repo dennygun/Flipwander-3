@@ -3,6 +3,7 @@ Third-party files, copied unchanged from npm (source map comments removed).
 | File | Package | Licence |
 | --- | --- | --- |
 | leaflet.js, leaflet.css | leaflet 1.9.4 | BSD-2-Clause |
+| maplibre-gl.mjs, maplibre-gl-worker.mjs, maplibre-gl.css | maplibre-gl 6.23.1 | BSD-3-Clause |
 | firebase-*-compat.js | firebase 10.14.1 | Apache-2.0 |
 | pdf.min.mjs, pdf.worker.min.mjs | pdfjs-dist 4.10.38 (legacy build) | Apache-2.0 |
 | fonts/archivo-* | @fontsource-variable/archivo | OFL-1.1 |

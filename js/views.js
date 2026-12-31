@@ -34,7 +34,7 @@ function render() {
   $("#account").innerHTML = state.user ? h`<b>${state.user.initials || "?"}</b>`.s : h`${icon("user")}<span>Sign in</span>`.s;
   $("#account").setAttribute("aria-label", state.user ? "Account: " + state.user.name : "Sign in");
   renderSyncStatus();
-  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+  if (theMap) { theMap.remove(); theMap = null; }
   try {
     ({ home: renderHome, today: renderToday, flip: renderBook, edit: renderPlan, grid: renderPlaces, map: renderMap, checklist: renderChecklist, budget: renderBudget }[state.activeView])(view, trip);
   } catch (e) {
@@ -300,36 +300,60 @@ on({
 
 // ------------------------------------------------------------------ map
 const DAY_COLORS = ["#c2410c", "#1d4ed8", "#047857", "#a16207", "#7c3aed", "#be185d"];
-let leafletMap = null, leafletLoading = null;
+let theMap = null, leafletLoading = null;
 const loadLeaflet = () => typeof L !== "undefined" ? Promise.resolve() : leafletLoading || (leafletLoading = loadScript("vendor/leaflet.js").catch(e => { leafletLoading = null; throw e; }));
-async function mountMap(el, trip, scope) {
-  try { await glowWhile("map", loadLeaflet()); } catch (e) { el.innerHTML = h`<p class="muted map-off">The map could not be loaded.</p>`.s; return; }
-  if (!el.isConnected || el._leaflet_id) return;
-  if (leafletMap) leafletMap.remove();
-  const map = leafletMap = L.map(el, { zoomAnimation: !matchMedia("(prefers-reduced-motion: reduce)").matches }), pts = [];
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles &copy; Esri", maxZoom: 19 }).addTo(map);
+/** The places and lines to draw, the same for both maps. */
+function mapData(trip, scope) {
+  const stops = [], lines = [];
   let last = null;
   trip.days.forEach((day, d) => {
     if (scope !== "all" && d !== scope) return;
     const color = DAY_COLORS[d % DAY_COLORS.length], line = [];
-    day.stops.forEach((s, n) => {
-      if (!FW.hasCoords(s)) return;
-      const p = [s.lat, s.lng]; pts.push(p); line.push(p);
-      L.marker(p, { title: s.name, alt: s.name, icon: L.divIcon({ className: "pin", iconSize: [30, 30], iconAnchor: [15, 15], html: '<i style="background:' + color + '">' + (scope === "all" ? d + 1 + "·" : "") + (n + 1) + "</i>" }) })
-        .bindPopup(h`<b>${s.name}</b><br>Day ${d + 1}, ${s.time}<br><button type="button" class="link" data-act="open-stop" data-stop="${s.id}">Details</button> · <a href="${FW.directionsUrl(null, s, "transit")}" target="_blank" rel="noopener">Directions</a>`.s).addTo(map);
+    day.stops.forEach((stop, n) => {
+      if (!FW.hasCoords(stop)) return;
+      line.push([stop.lat, stop.lng]);
+      stops.push({ stop, color, label: (scope === "all" ? d + 1 + "·" : "") + (n + 1), html: h`<b>${stop.name}</b><br>Day ${d + 1}, ${stop.time}<br><button type="button" class="link" data-act="open-stop" data-stop="${stop.id}">Details</button> · <a href="${FW.directionsUrl(null, stop, "transit")}" target="_blank" rel="noopener">Directions</a>`.s });
     });
-    if (last && line.length) L.polyline([last, line[0]], { color: "#7b8379", weight: 2, dashArray: "4 6" }).addTo(map);
-    if (line.length > 1) L.polyline(line, { color, weight: 4, opacity: .85 }).addTo(map);
+    if (last && line.length) lines.push({ at: [last, line[0]], between: true });
+    if (line.length > 1) lines.push({ at: line, color });
     if (line.length) last = line[line.length - 1];
   });
-  if (pts.length > 1) map.fitBounds(pts, { paddingTopLeft: [56, 40], paddingBottomRight: [40, 40], maxZoom: 16 });
-  else map.setView(pts[0] || [15, 115], pts.length ? 14 : 3);
+  return { stops, lines };
+}
+let newMapOff = false;
+window.addEventListener("online", () => { newMapOff = false; });
+async function mountMap(el, trip, scope) {
+  const { stops, lines } = mapData(trip, scope);
+  if (prefs.newMap && !newMapOff) {
+    const giveUp = () => { newMapOff = true; if (theMap) theMap.remove(); theMap = null; dropGl(); el.innerHTML = ""; toast(navigator.onLine ? "The new map could not load, so this is the old one" : "The new map is not saved for offline, so this is the old one"); mountMap(el, trip, scope); };
+    try {
+      const routes = { type: "FeatureCollection", features: lines.map(l => ({ type: "Feature", properties: { between: !!l.between, color: l.color || "" }, geometry: { type: "LineString", coordinates: l.at.map(([lat, lng]) => [lng, lat]) } })) };
+      const map = await glowWhile("map", mountGl(el, stops, routes, giveUp));
+      if (map) theMap = map;
+    } catch (e) { console.info("New map unavailable:", e && e.message); if (el.isConnected) giveUp(); }
+    return;
+  }
+  try { await glowWhile("map", loadLeaflet()); } catch (e) { el.innerHTML = h`<p class="muted map-off">The map could not be loaded.</p>`.s; return; }
+  if (!el.isConnected || el._leaflet_id) return;
+  if (theMap) theMap.remove();
+  const map = L.map(el, { zoomAnimation: !matchMedia("(prefers-reduced-motion: reduce)").matches }), pins = new Map();
+  let dot = null;
+  theMap = {
+    remove: () => map.remove(),
+    focus: stop => { map.setView([stop.lat, stop.lng], 16); if (pins.has(stop.id)) pins.get(stop.id).openPopup(); },
+    here: (lat, lng) => { if (dot) dot.remove(); dot = L.circleMarker([lat, lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }).bindPopup("You are here").addTo(map); map.setView([lat, lng], 15); }
+  };
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles &copy; Esri", maxZoom: 19 }).addTo(map);
+  for (const { stop: s, color, label, html } of stops) pins.set(s.id, L.marker([s.lat, s.lng], { title: s.name, alt: s.name, icon: L.divIcon({ className: "pin", iconSize: [30, 30], iconAnchor: [15, 15], html: '<i style="background:' + color + '">' + label + "</i>" }) }).bindPopup(html).addTo(map));
+  for (const l of lines) L.polyline(l.at, l.between ? { color: "#7b8379", weight: 2, dashArray: "4 6" } : { color: l.color, weight: 4, opacity: .85 }).addTo(map);
+  if (stops.length > 1) map.fitBounds(stops.map(x => [x.stop.lat, x.stop.lng]), { paddingTopLeft: [56, 40], paddingBottomRight: [40, 40], maxZoom: 16 });
+  else map.setView(stops.length ? [stops[0].stop.lat, stops[0].stop.lng] : [15, 115], stops.length ? 14 : 3);
 }
 function renderMap(view, trip) {
   const scope = state.mapScope === "all" || !trip.days[state.mapScope] ? "all" : Number(state.mapScope);
   const shown = trip.days.map((day, d) => ({ day, d })).filter(x => scope === "all" || x.d === scope), missing = shown.flatMap(x => x.day.stops).filter(s => !FW.hasCoords(s));
   view.innerHTML = h`${dayTabs(trip, scope, "map-day", true)}
-    <div class="map-layout"><div class="map-wrap"><div id="map" class="map"></div><button type="button" class="btn small locate" data-act="locate-me">${icon("locate-fixed")} Where am I?</button></div>
+    <div class="map-layout"><div class="map-wrap"><div id="map" class="map"></div><button type="button" class="btn small locate" data-act="locate-me">${icon("locate-fixed")} Where am I?</button><button type="button" class="btn small map-swap" data-act="map-swap">${icon("map")} ${prefs.newMap ? "Old map" : "Try the new map"}</button></div>
     <aside class="map-list">${missing.length > 0 && h`<div class="notice">${icon("map-pin-off")}<p><b>${plural(missing.length, "place")} not on the map.</b></p><button type="button" class="btn small" data-act="locate-missing">Find ${missing.length === 1 ? "it" : "them"}</button></div>`}
       ${shown.map(({ day, d }) => { const t = FW.dayTotals(day.stops); return h`<section><h2><i class="dot" style="background:${DAY_COLORS[d % DAY_COLORS.length]}"></i>Day ${d + 1}: ${day.title}</h2><p class="small muted">${plural(day.stops.length, "place")}${t.minutes > 0 && ` · ${FW.formatDuration(t.minutes)} travelling · ${t.km} km`}</p>
         <ol>${day.stops.map((s, n) => h`<li><button type="button" data-act="focus-pin" data-stop="${s.id}"><i class="num" style="background:${DAY_COLORS[d % DAY_COLORS.length]}">${n + 1}</i><span><b>${s.name}</b><small>${s.time}${!FW.hasCoords(s) && " · not on the map"}</small></span></button></li>`)}</ol>
@@ -350,24 +374,19 @@ async function locateMissing(tripId, progress = () => {}) {
   renderWhenIdle();
   return [found, todo.length];
 }
-let myDot = null;
 on({
   "map-day": el => { const v = el.dataset.day; go({ mapScope: v === "all" ? "all" : Number(v), ...(v === "all" ? {} : { activeDayIndex: Number(v) }) }, { scroll: false, replace: true }); },
   "focus-pin": el => {
     const at = findStop(state.activeTripId, el.dataset.stop);
-    if (!at || !leafletMap || !FW.hasCoords(at.stop)) return openStop(el.dataset.stop);
-    leafletMap.setView([at.stop.lat, at.stop.lng], 16);
-    leafletMap.eachLayer(l => { if (l.getLatLng && l.getPopup && l.getPopup() && l.options.title === at.stop.name) l.openPopup(); });
+    if (!at || !theMap || !FW.hasCoords(at.stop)) return openStop(el.dataset.stop);
+    theMap.focus(at.stop);
     if (innerWidth < 900) $("#map").scrollIntoView({ block: "center" });
   },
+  "map-swap": () => { prefs.newMap = !prefs.newMap; newMapOff = false; savePrefs(); render(); if (!prefs.newMap) dropGl(); },
   "locate-me": () => {
     if (!navigator.geolocation) return toast("This device cannot share its location");
     navigator.geolocation.getCurrentPosition(p => {
-      if (!leafletMap) return;
-      const at = [p.coords.latitude, p.coords.longitude];
-      if (myDot) myDot.remove();
-      myDot = L.circleMarker(at, { radius: 8, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }).bindPopup("You are here").addTo(leafletMap);
-      leafletMap.setView(at, 15);
+      if (theMap) theMap.here(p.coords.latitude, p.coords.longitude);
     }, () => toast("Location is off. Allow it in your browser settings."), { enableHighAccuracy: true, timeout: 12000 });
   },
   "locate-missing": async el => {

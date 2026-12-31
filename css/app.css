@@ -123,7 +123,7 @@ small, .small { font-size: var(--t2); line-height: 1.4286; }
 
 /* ---------------------------------------------------------------- frame */
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; min-height: var(--top); padding: env(safe-area-inset-top) max(var(--pad), env(safe-area-inset-right)) 0 max(var(--pad), env(safe-area-inset-left)); }
-.brand { display: flex; align-items: center; min-width: 44px; gap: 8px; min-height: 44px; font: 700 var(--t3) var(--sans); letter-spacing: .04em; }
+.brand { display: flex; flex: none; align-items: center; min-width: 44px; gap: 8px; min-height: 44px; font: 700 var(--t3) var(--sans); letter-spacing: .04em; }
 .brand i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--rs); background: var(--green); color: var(--on-green); font: italic 700 var(--t4) var(--serif); }
 .trip-select { flex: 1; min-width: 0; border: 0; background-color: transparent; font: 600 var(--t3) var(--sans); padding: 8px 32px 8px 8px; min-height: 44px; background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; }
 .top:has(.trip-select:not([hidden])) .brand span { display: none; }
@@ -288,6 +288,13 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
 .num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 var(--t1) var(--sans); flex: none; } .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; }
 .pin i { display: grid; place-items: center; min-width: 30px; height: 30px; border: 2px solid #fff; border-radius: 15px; color: #fff; font: 700 var(--t1) var(--sans); box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
 .leaflet-container { font: var(--t2)/1.400 var(--sans); } .leaflet-container a { color: #294b3b; } .leaflet-popup-content { color: #17211c; } .leaflet-popup-content .link { color: #294b3b; min-height: 32px; }
+.map-swap { position: absolute; right: 12px; top: 68px; z-index: 1; box-shadow: var(--shadow); }
+.gl-box { width: 100%; height: 100%; border-radius: inherit; overflow: hidden; font: var(--t2)/1.4 var(--sans); } .gl-pin { padding: 0; border: 0; background: none; cursor: pointer; } .gl-pin::after { content: ""; position: absolute; inset: -8px; }
+.me-dot { width: 22px; height: 22px; border: 3px solid #fff; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 8px rgb(37 99 235 / .2), 0 2px 6px rgb(0 0 0 / .3); }
+.gl-box .maplibregl-popup-content { padding: 12px 40px 12px 16px; border-radius: var(--rs); background: var(--card); color: var(--ink); box-shadow: var(--shadow); font: var(--t2)/1.4 var(--sans); } .gl-box .maplibregl-popup-content :is(a, .link) { display: inline-block; min-height: 32px; padding: 6px 0; color: var(--accent); }
+.gl-box .maplibregl-popup-close-button { width: 40px; height: 40px; font-size: 20px; color: var(--muted); } .gl-box .maplibregl-popup-tip { border-top-color: var(--card); border-bottom-color: var(--card); }
+.gl-box .maplibregl-ctrl-group { border-radius: var(--rs); background: var(--card); box-shadow: var(--shadow); } .gl-box .maplibregl-ctrl-group button { width: 44px; height: 44px; } .gl-box .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+.gl-box .maplibregl-ctrl-attrib { background: var(--card); color: var(--muted); font-size: var(--t1); } .gl-box .maplibregl-ctrl-attrib a { color: inherit; } [data-theme="dark"] .gl-box :is(.maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button) { filter: invert(1); }
 .leaflet-container .leaflet-control-attribution { font-size: var(--t1); }
 [data-theme="dark"] .leaflet-tile { filter: brightness(.82) contrast(1.050); }
 
@@ -476,3 +483,5 @@ button, a, label, summary, .btn { touch-action: manipulation; }
   #print h1 { font-size: 28pt; } #print h2 { font-size: 11pt; font-family: var(--sans); color: #8a4327; } #print h3 { font-size: 17pt; margin-bottom: 6px; } #print section { margin-top: 22px; }
   #print table { width: 100%; border-collapse: collapse; margin-top: 8px; } #print tr { break-inside: avoid; border-top: 1px solid #ccc; } #print td { padding: 7px 8px 7px 0; vertical-align: top; } #print td:first-child { width: 48px; font-weight: 600; } #print td:last-child { text-align: right; white-space: nowrap; } #print small { color: #444; } #print li { padding: 2px 0; }
 }
+/* All the menu words fit beside a readable trip name once the logo is only its letter. */
+@media (min-width: 1024px) and (max-width: 1199px) { .top:has(.trip-select:not([hidden])) .brand span { display: none; } }

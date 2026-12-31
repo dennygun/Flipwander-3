@@ -29,3 +29,8 @@ test("the published site stores its files for offline use", () => {
   for (const f of files) assert.ok(fs.existsSync(path.join(out, f)), f);
   fs.rmSync(path.dirname(out), { recursive: true });
 });
+test("the new map asks for its saved streets under the names the offline pack uses", () => {
+  const src = read("js/vmap.js"), base = src.match(/const VT = "([^"]+)"/)[1], style = src.match(/tiles: \["(fw:[^"]+)"\]/)[1], cut = Number(src.match(/VT \+ req\.url\.slice\((\d+)\)/)[1]);
+  const key = new Function("VT", src.match(/const vtKey = .*;/)[0] + " return vtKey;")(base);
+  assert.equal(base + style.replace("{z}", 14).replace("{x}", 3).replace("{y}", 5).slice(cut), key(14, 3, 5));
+});

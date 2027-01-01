@@ -82,10 +82,15 @@ if (typeof document !== "undefined") document.addEventListener("pointerdown", e 
 function presentDialog(el, { onPull, mayLeave }) {
   const calm = calmMotion(), sheet = matchMedia("(max-width: 719px)").matches;
   if (calm) return { leave() {} };
-  const size = () => sheet ? el.offsetHeight || innerHeight : 100;
+  // The journey menu is the bar itself, grown: its foot stays where the bar is and its top moves.
+  const bar = $("#bottom"), grow = sheet && el.classList.contains("menu") && bar.offsetWidth > bar.offsetHeight ? bar.offsetHeight : 0;
+  const size = () => sheet ? (el.offsetHeight || innerHeight) - grow : 100;
   const look = (node, scrim, y) => {
     const p = Math.max(0, Math.min(1, y / size0));
-    if (sheet) node.style.transform = y ? "translateY(" + y.toFixed(2) + "px)" : "";
+    if (grow) {
+      node.style.transform = y ? "translateY(" + y.toFixed(2) + "px)" : ""; node.style.clipPath = y > 0 ? "inset(0 0 " + y.toFixed(2) + "px round 32px)" : "";
+      node.firstElementChild.style.opacity = p ? Math.max(0, 1 - p * 1.3) : ""; if (scrim) node.style.opacity = Math.min(1, (1 - p) * 5);
+    } else if (sheet) node.style.transform = y ? "translateY(" + y.toFixed(2) + "px)" : "";
     else { node.style.transform = y ? "scale(" + (1 - p * .08).toFixed(4) + ")" : ""; node.style.opacity = y ? 1 - p : ""; }
     if (scrim) scrim.style.opacity = 1 - p; else node.style.setProperty("--shown", (1 - p).toFixed(3));
   };

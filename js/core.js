@@ -154,6 +154,29 @@
     t.dates = isIsoDate(str(t.startDate).slice(0, 10)) ? dateRangeLabel(t.startDate.slice(0, 10), t.days.length) : str(t.dates);
     return t;
   }
+  // ---------------------------------------------------------------- search
+  /** Letters without case or accents, so "kofuku" finds "Kōfuku". */
+  const fold = v => str(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  /** Everything that holds all the words of q, best match first: the journey in use, then names that start with it, then the rest. */
+  function searchTrips(trips, q, activeId = "", limit = 40) {
+    const words = fold(q).split(/\s+/).filter(Boolean), out = [];
+    if (!words.length) return out;
+    for (const t of trips) {
+      const add = (kind, day, id, title, text, ...more) => {
+        const name = fold(title), all = [name, fold(text), ...more.map(fold)].join(" ");
+        if (!words.every(w => all.includes(w))) return;
+        out.push({ kind, tripId: t.id, day, id, title: str(title) || "Untitled", text: str(text), rank: (t.id === activeId ? 0 : 10) + (name.startsWith(words[0]) ? 0 : words.every(w => name.includes(w)) ? 1 : 2) });
+      };
+      const dayOf = iso => { const s = str(t.startDate).slice(0, 10), i = isIsoDate(s) && isIsoDate(str(iso).slice(0, 10)) ? Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(s)) / 864e5) : -1; return i >= 0 && i < t.days.length ? i : -1; };
+      add("trip", -1, t.id, t.title, t.dates, t.subtitle);
+      t.days.forEach((d, i) => { add("day", i, d.id, d.title, "", d.editorialNote); d.stops.forEach(s => add("stop", i, s.id, s.name, s.category, s.notes, s.summary)); });
+      (t.log || []).forEach(e => e.text && add("note", dayOf(e.at), e.id, e.text, ""));
+      t.expenses.forEach(e => add("expense", dayOf(e.date), e.id, e.title, formatMoney(num(e.amount), t.currency, t.currencySymbol), e.category, e.paidBy));
+      (t.travelWallet || []).forEach(w => add("booking", dayOf(w.date), w.id, w.title, w.type, w.provider, w.location, w.reference, w.notes));
+      t.checklist.forEach(c => add("task", -1, c.id, c.text, c.done ? "Done" : c.category));
+    }
+    return out.sort((a, b) => a.rank - b.rank).slice(0, limit);
+  }
   const normalizeTrips = list => uniqueIds((Array.isArray(list) ? list : []).map(normalizeTrip).filter(Boolean), "trip_");
 
   /** Copy of a trip that is safe to hand to other people. The wallet and the log always stay private. */
@@ -677,6 +700,6 @@
     logDayIndex, dayRecord, catchUpTimes, parseLogLine, stampAt, CATEGORIES, EXPENSE_CATEGORIES, CURRENCIES, isIsoDate, addDays, daysBetween, localIso, formatDate, dateRangeLabel, tripStart, dayIso,
     parseTime, formatTime, formatDuration, normalizeTrip, normalizeTrips, normalizeStop, shareableTrip, hasCoords, haversineKm, travelMinutes,
     directionsUrl, dayRouteUrl, estimateLeg, daySchedule, dayTotals, retimeDay, optimizeOrder, clearLiveTransit, tripMoments, formatMoney, roundMoney,
-    budgetSummary, settleUp, toCsv, toIcs, slim, canon, same, merge3, mergeTrips, firstMerge, inferCategory, findStartDate, parseItinerary
+    searchTrips, budgetSummary, settleUp, toCsv, toIcs, slim, canon, same, merge3, mergeTrips, firstMerge, inferCategory, findStartDate, parseItinerary
   };
 });

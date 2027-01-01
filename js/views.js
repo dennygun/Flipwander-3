@@ -43,9 +43,12 @@ function render() {
     view.innerHTML = h`<section class="empty"><h2>This screen could not be shown</h2><p>Your journeys are safe on this device. ${e.message}</p><button class="btn primary" data-act="go" data-view="home">Back to Journeys</button></section>`.s;
   }
   $$(".tabs-scroll, .strip", view).forEach(fadeEdges);
+  if (drawnView !== state.activeView) { drawnView = state.activeView; const now = $("#bottom [aria-current]"); if (now) now.classList.add("is-new"); }
+  pageTitle();
   setAmbient(trip); fillWeather(view); fillLogPhotos(view);
   findMissingPhotos();
 }
+let drawnView = "";
 function renderSyncStatus() {
   const [text, ic] = SYNC_TEXT[sync.status], el = $("#syncStatus");
   if (!el) return;

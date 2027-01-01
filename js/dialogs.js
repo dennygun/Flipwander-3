@@ -290,8 +290,10 @@ on({
     const trip = findTrip(el.dataset.trip) || activeTrip(); if (!trip) return;
     const x = 'data-trip="' + trip.id + '"';
     if (el.dataset.trip && el.dataset.trip !== state.activeTripId) { state.activeTripId = trip.id; savePosition(); }
-    openDialog({ title: trip.title, eyebrow: "Journey", size: "sm", cls: "menu", body: h`<div class="menu-grid">${NAV.slice(5).map(n => h`<button type="button" class="menu-close" data-act="open-trip" data-view="${n.view}" ${raw(x)}>${icon(n.icon)}<span>${n.label}</span></button>`)}<button type="button" class="menu-close" data-act="wallet">${icon("ticket")}<span>Wallet</span></button></div>
-      ${menuItem("edit-trip", "pencil", "Edit journey", x)}${menuItem("palettes", "palette", "Colours")}${menuItem("share", "share-2", "Share")}${menuItem("offline-pack", "download", "Save for offline")}${menuItem("ics", "calendar-plus", "Add to calendar")}${menuItem("print", "printer", "Print or save as PDF")}${menuItem("duplicate-trip", "copy", "Duplicate", x)}${menuItem("delete-trip", "trash-2", "Delete journey", x, true)}<hr>${menuItem("new-trip", "plus", "New journey")}${menuItem("settings", "settings", "Settings")}` });
+    const d = openDialog({ title: trip.title, eyebrow: "Journey", size: "sm", cls: "menu", body: h`<div class="menu-grid">${NAV.slice(5).map(n => h`<button type="button" class="menu-close" data-act="open-trip" data-view="${n.view}" ${raw(x)}>${icon(n.icon)}<span>${n.label}</span></button>`)}<button type="button" class="menu-close" data-act="wallet">${icon("ticket")}<span>Wallet</span></button></div>
+      ${menuItem("edit-trip", "pencil", "Edit journey", x)}${menuItem("palettes", "palette", "Colours")}${menuItem("share", "share-2", "Share")}${menuItem("offline-pack", "download", "Save for offline")}${menuItem("ics", "calendar-plus", "Add to calendar")}${menuItem("print", "printer", "Print or save as PDF")}${menuItem("duplicate-trip", "copy", "Duplicate", x)}${menuItem("delete-trip", "trash-2", "Delete journey", x, true)}<hr>${menuItem("new-trip", "plus", "New journey")}${menuItem("settings", "settings", "Settings")}<button type="button" class="menu-search" data-act="search">${icon("search")}<span>Search all journeys</span></button>` });
+    // Below the list instead of in it, so it stays put while the list scrolls.
+    $(".dlg-box", d.el).append($(".menu-search", d.el));
   }
 });
 /** A first cover picture for a new trip, from its destination. */

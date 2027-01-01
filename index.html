@@ -25,7 +25,7 @@
 <a id="skip" class="skip" href="#view">Skip to content</a>
 <header id="top" class="top" hidden>
   <button type="button" class="brand" data-act="go" data-view="home" aria-label="FlipWander, all journeys"><i>F</i><span>FLIPWANDER</span></button>
-  <select id="tripSelect" class="trip-select" data-change="pick-trip" aria-label="Current journey" hidden></select>
+  <div class="trip-pick"><select id="tripSelect" class="trip-select" data-change="pick-trip" aria-label="Current journey" hidden></select><span id="pageTitle" aria-hidden="true"></span></div>
   <nav id="tabs" class="tabs" aria-label="Main"></nav>
   <button type="button" class="needs-trip icon-btn wide-only" data-act="menu" aria-label="Journey options" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
   <button type="button" id="syncStatus" class="sync" data-act="account"></button>
@@ -48,6 +48,7 @@
 <script src="js/views.js"></script>
 <script src="js/log.js"></script>
 <script src="js/dialogs.js"></script>
+<script src="js/bar.js"></script>
 <script src="js/share.js"></script>
 <script src="js/wallet.js"></script>
 <script src="js/offline.js"></script>

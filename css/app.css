@@ -522,3 +522,45 @@ button, a, label, summary, .btn { touch-action: manipulation; }
 .icon-out { position: fixed; z-index: 70; margin: 0; pointer-events: none; animation: icon-out .22s ease-out forwards; } @keyframes icon-out { to { opacity: 0; filter: blur(4px); scale: .8; } }
 .icon-in { animation: icon-in .22s ease-out; } @keyframes icon-in { from { opacity: 0; filter: blur(4px); scale: .8; } }
 @media (prefers-reduced-motion: reduce) { .icon-out { display: none; } .icon-in { animation: none; } }
+
+/* ---------------------------------------------------------------- the bar: smaller while reading, slides under a finger, opens shortcuts when held */
+.bottom { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.bottom button { transition: background .2s, color .2s; } .bottom button span { max-height: 16px; transition: max-height .28s cubic-bezier(.2, .8, .2, 1), opacity .18s; }
+.bottom .is-under, .bottom .is-held { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent); } .bottom .is-under .ic { scale: 1.16; }
+@media (max-width: 1023px) and (min-height: 501px), (max-width: 599px) {
+  .bottom { width: min(560px, 100vw - 16px); transition: width .32s cubic-bezier(.2, .8, .2, 1), height .32s cubic-bezier(.2, .8, .2, 1); }
+  .writer { transition: translate .32s cubic-bezier(.2, .8, .2, 1); }
+  .is-compact .bottom { width: min(328px, 100vw - 48px); height: 52px; } .is-compact .bottom button { gap: 0; } .is-compact .bottom button span { max-height: 0; opacity: 0; } .is-compact .writer { translate: 0 12px; }
+}
+/* Each icon moves the way its thing does, once, when you arrive. */
+.is-new .ic, .is-new .ic > * { transform-box: view-box; transform-origin: 50% 50%; }
+.is-new[data-view="home"] .ic > :first-child { animation: needle .9s cubic-bezier(.3, 1.4, .5, 1); } @keyframes needle { from { transform: rotate(-200deg); } }
+.is-new[data-view="today"] .ic > :last-child { animation: writing .7s ease-in-out; } @keyframes writing { 25% { transform: translate(-3px, 3px) rotate(-8deg); } 50% { transform: translate(1px, 1px) rotate(6deg); } 75% { transform: translate(-2px, 3px) rotate(-5deg); } }
+.is-new[data-view="edit"] .ic > :nth-child(n + 5) { animation: dot .4s backwards; } .is-new[data-view="edit"] .ic > :nth-child(6) { animation-delay: .07s; } .is-new[data-view="edit"] .ic > :nth-child(7) { animation-delay: .14s; } .is-new[data-view="edit"] .ic > :nth-child(8) { animation-delay: .21s; } .is-new[data-view="edit"] .ic > :nth-child(9) { animation-delay: .28s; } .is-new[data-view="edit"] .ic > :nth-child(10) { animation-delay: .35s; } @keyframes dot { from { opacity: 0; } }
+.is-new[data-view="map"] .ic { animation: unfold .5s cubic-bezier(.2, 1.3, .4, 1); } @keyframes unfold { from { transform: scaleX(.3); } }
+.is-new[data-view="flip"] .ic > :last-child { animation: unfold .55s cubic-bezier(.2, 1.3, .4, 1); }
+.is-new[data-act="menu"] .ic { animation: unfold .4s cubic-bezier(.2, 1.3, .4, 1); }
+.quick { position: fixed; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 208px; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 96px); overflow-y: auto; padding: 8px; border-radius: 24px; background: var(--raised); box-shadow: var(--float), inset 0 0 0 1px var(--line); animation: quick .24s cubic-bezier(.2, 1.2, .4, 1); } @keyframes quick { from { opacity: 0; scale: .7; } }
+.quick button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border-radius: 16px; text-align: left; font: 500 var(--t3)/1.3 var(--sans); --stroke: 2.05; } .quick .ic { flex: none; color: var(--accent); } .quick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .quick .is-under, .quick button:focus-visible { background: var(--sage); } @media (hover: hover) { .quick button:hover { background: var(--sage); } }
+
+/* ---------------------------------------------------------------- the title moves into the top bar */
+.trip-pick { position: relative; display: flex; flex: 1; min-width: 0; } #pageTitle { position: absolute; left: 8px; right: 8px; bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--t3)/1.3 var(--sans); opacity: 0; translate: 0 10px; pointer-events: none; transition: opacity .2s, translate .25s; }
+.trip-pick:has([hidden]) { display: none; }
+@media (max-width: 1023px) { .trip-select { transition: scale .25s, translate .25s; transform-origin: 8px 50%; } .top.has-title .trip-select { scale: .75; translate: 0 -11px; color: var(--muted); } .top.has-title #pageTitle { opacity: 1; translate: 0 0; } }
+@media (min-width: 1024px) { .trip-pick { flex: 0 1 260px; } .top .trip-pick .trip-select { flex: 1; } }
+
+/* ---------------------------------------------------------------- the day follows the finger */
+[data-view="today"] #view, [data-view="edit"] #view { touch-action: pan-y pinch-zoom; overflow-x: clip; }
+#view.is-sliding > :not(.tabs-scroll, .cols), #view.is-sliding > .cols > :not(:has(> .writer)), #view.is-sliding > .cols > :has(> .writer) > :not(.writer) { translate: var(--dx, 0); }
+
+#view[data-peek]::after { content: attr(data-peek); position: fixed; top: 45%; right: 16px; font: 600 var(--t4) var(--sans); color: var(--accent); opacity: var(--peek, 0); pointer-events: none; } #view[data-side="left"]::after { right: auto; left: 16px; }
+
+/* ---------------------------------------------------------------- the menu is the bar, grown; search sits within reach of the thumb */
+.menu-search { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 8px; padding: 0 16px; border-radius: 24px; border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); text-align: left; }
+@media (max-width: 719px) {
+  .dlg.menu { width: calc(100% - 16px); max-width: 560px; max-height: calc(92dvh - var(--gap-bar)); margin: auto auto var(--gap-bar); border-radius: 32px; box-shadow: inset 0 0 0 1px var(--edge); } .dlg.menu.ghost { left: max(8px, 50% - 280px); bottom: var(--gap-bar); } .menu .dlg-body { padding-bottom: 8px; }
+  .finder { height: min(92dvh, 720px, var(--seen, 100dvh) - 16px); margin-bottom: var(--keys, 0px); }
+}
+.finder .dlg-body { display: flex; flex-direction: column; flex: 1; overflow: hidden; padding-inline: 16px; } .found { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; } .found > p { padding: 0 8px; } .find-row .search { display: block; }
+.found button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px; border-radius: 12px; text-align: left; } .found i { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--sage); color: var(--accent); } .found span { min-width: 0; } .found b, .found small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .found b { font-weight: 600; } .found small { color: var(--muted); } @media (hover: hover) { .found button:hover { background: var(--sunk); } .finder { height: min(640px, 88dvh); } }
+@media (prefers-contrast: more) { .quick { border: 1px solid var(--line-strong); } }

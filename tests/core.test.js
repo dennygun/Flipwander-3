@@ -217,3 +217,18 @@ test("a journey keeps its colours, also when shared", () => {
   assert.equal(FW.shareableTrip(t).palette, 156);
   assert.ok(!("palette" in FW.normalizeTrip({ id: "a", palette: "red;}" })));
 });
+
+test("search finds things of every kind, without accents, the journey in use first", () => {
+  const trips = FW.normalizeTrips([
+    { id: "a", title: "Tohoku", startDate: "2027-03-01", days: [{ id: "d", title: "Arrival", stops: [{ id: "s", name: "Kōfuku-ji", notes: "five-storey pagoda" }] }] },
+    { id: "b", title: "Nara", startDate: "2027-02-10", days: [{ id: "d1", title: "One", stops: [] }, { id: "d2", title: "Two", stops: [{ id: "s2", name: "Old Kofuku lane" }] }],
+      log: [{ id: "n", at: "2027-02-11T10:00", text: "Rain at the pagoda" }], expenses: [{ id: "e", title: "Ramen", amount: 1200, category: "Food & Drink", date: "2027-02-11" }], travelWallet: [{ id: "w", title: "Hotel", reference: "XK42" }], checklist: [{ id: "c", text: "Rain coat" }] }]);
+  const ids = (q, active) => FW.searchTrips(trips, q, active).map(x => x.id);
+  assert.deepEqual(ids("KOFUKU", "b"), ["s2", "s"]);
+  assert.deepEqual(ids("kofuku", "a"), ["s", "s2"]);
+  assert.deepEqual(ids("pagoda rain"), ["n"]);
+  assert.equal(FW.searchTrips(trips, "ramen")[0].day, 1);
+  assert.deepEqual(ids("xk42"), ["w"]);
+  assert.deepEqual(ids("coat"), ["c"]);
+  assert.deepEqual(ids("  "), []);
+});

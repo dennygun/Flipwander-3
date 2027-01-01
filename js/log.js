@@ -19,18 +19,17 @@ function renderToday(view, trip) {
   if (m.status === "upcoming") return renderCountdown(view, trip, m);
   const i = Math.min(logDay(trip), trip.days.length - 1), day = trip.days[i], r = FW.dayRecord(trip, i, now), writable = r.isToday || r.isPast, over = live < 0;
   const tickets = trip.travelWallet.filter(w => w.dayId === day.id || (!w.dayId && w.date === r.iso));
-  const status = r.isToday ? r.behind >= 10 ? h`<span class="pace is-late">${howLate(r.behind)}</span>` : r.last && r.next && r.next.est !== null ? h`<span class="pace">On time</span>` : "" : "";
   view.innerHTML = h`${dayTabs(trip, i, "log-day")}
-    ${over && i === 0 ? tripTotals(trip) : ""}
-    <header class="log-head"><div><p class="eyebrow">Day ${i + 1} of ${trip.days.length}, ${FW.formatDate(r.iso, { weekday: "long", day: "numeric", month: "long" })}</p><h1>${day.title}</h1></div><p class="facts">${status}${weatherChip(trip, i)}</p></header>
-    <div class="cols wide-left"><div>
-      ${r.isToday && nowPanel(trip, r)}
-      <section class="sheet" aria-label="Log of day ${i + 1}"><div class="sheet-head" aria-hidden="true"><span>Plan</span><span>Log</span></div>
-        ${r.isToday && !r.timeline.some(x => x.kind !== "stop" || x.arrived !== null) && h`<p class="sheet-tip">Type anything below: <b class="ink">ramen 1200</b> adds an expense, <b class="ink">arrived</b> ticks off the place, the rest is a note.</p>`}${r.timeline.length ? h`<ol>${logRows(trip, r, writable)}</ol>` : h`<p class="sheet-empty">Nothing planned${writable ? ". Write the first line below." : " yet."}</p>`}
-        <div class="sheet-foot"><span>${r.reached} of ${plural(r.rows.length, "place")}</span><span>${money(trip, r.spent)} spent</span></div></section>
-      ${writable && composer(trip, r)}</div>
-    <aside>${tickets.length > 0 && h`<section class="card"><h2>Tickets for this day</h2>${tickets.map(ticketButton)}</section>`}
-      <div class="log-tools"><button type="button" class="btn" data-act="log-share">${icon("share-2")} Share this page</button><button type="button" class="btn" data-act="add-stop" data-day="${i}">${icon("plus")} Add a place</button><button type="button" class="btn" data-act="wallet">${icon("ticket")} Wallet</button>${over && FW.settleUp(trip).transfers.length > 0 && h`<button type="button" class="btn" data-act="go" data-view="budget">${icon("scale")} Settle the costs</button>`}</div></aside></div>`.s;
+    ${logHero(trip, r, i, over)}
+    <div class="log-sheet">${over && i === 0 ? tripTotals(trip) : ""}
+      <header class="log-head">${r.isToday ? h`<h1>${day.title}</h1>` : h`<h2>${r.isPast ? "What happened" : "The plan"}</h2>`}<p>${r.isToday ? "Day " + (i + 1) + " of " + trip.days.length : plural(r.rows.length, "place")}</p></header>
+      <div class="cols wide-left"><div>
+        <section class="thread" aria-label="Log of day ${i + 1}">
+          ${r.isToday && !r.timeline.some(x => x.kind !== "stop" || x.arrived !== null) && h`<p class="thread-tip">Type anything below: <b class="ink">ramen 1200</b> adds an expense, <b class="ink">arrived</b> ticks off the place, the rest is a note.</p>`}${r.timeline.length ? h`<ol>${logRows(trip, r, writable)}</ol>` : h`<p class="thread-tip">Nothing planned${writable ? ". Write the first line below." : " yet."}</p>`}
+          <div class="thread-foot"><span>${r.reached} of ${plural(r.rows.length, "place")}</span><span>${money(trip, r.spent)} spent</span></div></section>
+        ${writable && composer(trip, r)}</div>
+      <aside>${tickets.length > 0 && h`<section class="card"><h2>Tickets for this day</h2>${tickets.map(ticketButton)}</section>`}
+        <div class="log-tools">${r.isToday && (r.current || r.next) && h`<button type="button" class="btn" data-act="log-share">${icon("share-2")} Share this page</button><button type="button" class="btn" data-act="add-stop" data-day="${i}">${icon("plus")} Add a place</button><button type="button" class="btn" data-act="wallet">${icon("ticket")} Wallet</button>`}${over && FW.settleUp(trip).transfers.length > 0 && h`<button type="button" class="btn" data-act="go" data-view="budget">${icon("scale")} Settle the costs</button>`}</div></aside></div></div>`.s;
   revealTab(view);
   freshInk = "";
   showLogHint();
@@ -42,42 +41,54 @@ function tripTotals(trip) {
   return h`<section class="recap"><h1>${trip.title}</h1><div class="stats"><div><b>${reached ? reached + " of " + stops.length : stops.length}</b><span>${reached ? "places reached" : "places"}</span></div><div><b>${km.toLocaleString("en-US")}</b><span>km on day routes</span></div><div><b>${money(trip, FW.budgetSummary(trip).spent)}</b><span>spent</span></div><div><b>${notes + photos}</b><span>notes and photos</span></div></div>
     <div class="btn-row"><button type="button" class="btn primary" data-act="go" data-view="flip">${icon("book-open")} Read it as a book</button><button type="button" class="btn" data-act="duplicate-trip">${icon("copy")} Reuse this plan</button></div></section>`;
 }
-/** What to do now: one large button that is always the right one. */
-function nowPanel(trip, r) {
-  const { current, next } = r, code = s => trip.travelWallet.filter(w => s && w.stopId === s.id).map(ticketButton);
-  const from = current || (r.last && r.last.left !== null ? r.last : r.rows[r.rows.indexOf(next) - 1]), leg = next && from ? FW.estimateLeg(from.stop, next.stop) : null;
-  const leaveAt = next && leg ? next.start - leg.minutes : null, eta = next && next.est !== null && next.est - next.start >= 5 ? next.est : null;
+/** How to get to the next place, in a few words. */
+function nextWords(r) {
+  const { current, next } = r, from = current || (r.last && r.last.left !== null ? r.last : r.rows[r.rows.indexOf(next) - 1]), leg = from ? FW.estimateLeg(from.stop, next.stop) : null;
+  const leaveAt = leg ? next.start - leg.minutes : null, eta = next.est !== null && next.est - next.start >= 5 ? next.est : null;
   const way = leg && FW.formatDuration(leg.minutes) + ({ walk: " on foot", drive: " by car" }[leg.mode] || " by transit");
-  const nextText = next && h`${FW.formatTime(next.start)} planned${eta !== null && h`, <strong>about ${FW.formatTime(eta)} at this pace</strong>`}${way && h`. ${eta === null && leaveAt > r.minute ? "Leave by " + FW.formatTime(leaveAt) + ", " : ""}${way}`}`;
-  const late = FW.catchUpTimes(r).length > 0 && r.behind >= 10 && h`<button type="button" class="btn light" data-act="log-catch-up">${icon("clock")} Move the rest of the day</button>`;
-  if (current) return h`<section class="now-card"><p>You are at</p><h2><button type="button" data-act="open-stop" data-stop="${current.stop.id}">${current.stop.name}</button></h2><p>since ${FW.formatTime(current.arrived)}</p>${code(current.stop)}
-    <div class="btn-row"><button type="button" class="btn stamp-btn" data-act="log-left" data-stop="${current.stop.id}">${icon("log-out")} Leaving now</button>${late}</div>
-    ${next && h`<div class="next"><p>Then</p><h3><button type="button" data-act="open-stop" data-stop="${next.stop.id}">${next.stop.name}</button></h3><p>${nextText}</p></div>`}</section>`;
-  if (next) return h`<section class="now-card"><p>Next</p><h2><button type="button" data-act="open-stop" data-stop="${next.stop.id}">${next.stop.name}</button></h2><p>${nextText}</p>${code(next.stop)}
-    <div class="btn-row"><button type="button" class="btn stamp-btn" data-act="log-arrive" data-stop="${next.stop.id}">${icon("check")} Arrived</button>${mapsLink(next.stop, "Directions", "btn light")}${late}${r.rows.filter(x => FW.hasCoords(x.stop)).length > 1 && navigator.geolocation && h`<button type="button" class="btn ghost" data-act="log-locate">${icon("locate-fixed")} Which stop is this?</button>`}</div></section>`;
-  const tomorrow = trip.days[logDay(trip) + 1], first = tomorrow && FW.daySchedule(tomorrow.stops)[0];
-  return h`<section class="now-card"><h2>${r.rows.length ? "That was the plan for today" : "A free day"}</h2>${first ? h`<p>Tomorrow starts at ${FW.formatTime(first.start)}: ${first.stop.name}</p>` : h`<p>Write down how it went while you still remember.</p>`}</section>`;
+  return h`${eta !== null && h`<strong>About ${FW.formatTime(eta)} at this pace.</strong> `}${eta === null && leaveAt !== null && leaveAt > r.minute && "Leave by " + FW.formatTime(leaveAt) + ", "}${way}`;
+}
+/** The top of the page says one thing: where you are, where you go next, or which day this is. Below it one solid button, always the right one, and three quiet ones. */
+function logHero(trip, r, i, over) {
+  const { current, next } = r, at = r.isToday && (current || next), day = trip.days[i], date = FW.formatDate(r.iso, { weekday: "long", day: "numeric", month: "long" });
+  const tile = (act, ic, label, extra = "", title = label) => h`<button type="button" class="tile" data-act="${act}" ${raw(extra)} aria-label="${title}"><i>${icon(ic)}</i><span>${label}</span></button>`;
+  const stop = s => 'data-stop="' + escapeHtml(s.id) + '"', way = s => h`<a class="tile" href="${FW.directionsUrl(null, s, "transit")}" target="_blank" rel="noopener" aria-label="Directions to ${s.name}"><i>${icon("navigation")}</i><span>Directions</span></a>`;
+  const shot = h`<label class="tile"><i>${icon("camera")}</i><span>Photo</span><input type="file" accept="image/*" multiple data-change="log-photo" aria-label="Add photos"></label>`, cost = tile("add-expense", "wallet", "Expense", "", "Add expense"), share = tile("log-share", "share-2", "Share", "", "Share this page"), wallet = tile("wallet", "ticket", "Wallet"), add = tile("add-stop", "plus", "Add place", 'data-day="' + i + '"');
+  const findable = navigator.geolocation && r.rows.filter(x => FW.hasCoords(x.stop)).length > 1;
+  const tiles = at && current ? [tile("log-left", "log-out", "Leaving", stop(current.stop), "Leaving now"), next ? way(next.stop) : share, shot, cost]
+    : at ? [tile("log-arrive", "check", "Arrived", stop(next.stop)), way(next.stop), findable ? tile("log-locate", "locate-fixed", "Find me", "", "Which stop is this?") : shot, cost]
+      : r.isToday ? [shot, cost, share, wallet] : r.isPast ? [share, shot, wallet, add] : [add, wallet, share];
+  const tomorrow = trip.days[i + 1], first = tomorrow && FW.daySchedule(tomorrow.stops)[0];
+  const big = at ? h`<h2><button type="button" data-act="open-stop" ${raw(stop(at.stop))}>${at.stop.name}</button></h2>` : r.isToday ? h`<h2>${r.rows.length ? "That was the plan for today" : "A free day"}</h2>` : h`<h1>${day.title}</h1>`;
+  const words = at ? current ? next && h`Then <b>${next.stop.name}</b>, ${FW.formatTime(next.start)}. ${nextWords(r)}` : nextWords(r) : r.isToday ? first ? h`Tomorrow starts at ${FW.formatTime(first.start)}: ${first.stop.name}` : "Write down how it went while you still remember." : date;
+  const late = r.isToday && r.behind >= 10, move = late && FW.catchUpTimes(r).length > 0;
+  const code = at ? trip.travelWallet.filter(w => w.stopId === at.stop.id).map(ticketButton) : "";
+  return h`<section class="log-hero"><div><p class="kick">${at ? current ? "Here since " + FW.formatTime(current.arrived) : "Next, planned at " + FW.formatTime(next.start) : r.isToday ? date : "Day " + (i + 1) + " of " + trip.days.length}</p>${big}<p class="words">${words}</p>
+    <p class="pills">${move ? h`<button type="button" class="pill" data-act="log-catch-up">${icon("clock")} ${howLate(r.behind)}. Move the rest</button>` : late ? h`<span class="pill">${howLate(r.behind)}</span>` : r.isToday && r.last && next && next.est !== null && h`<span class="pill">On time</span>`}${weatherChip(trip, i)}</p>
+    <div class="tiles">${tiles}</div>${code}</div></section>`;
 }
 /** "Maya" for Maya Putri, unless another traveller is called Maya too. */
 const shortName = (trip, name) => { const first = name.trim().split(/\s+/)[0]; return trip.collaborators.filter(c => c.trim().split(/\s+/)[0] === first).length === 1 ? first : name; };
 function logRows(trip, r, writable) {
+  const live = r.isToday && (r.current || r.next);
   let nowShown = !r.isToday;
   return r.timeline.flatMap(x => {
-    const line = [];
-    if (!nowShown && x.at !== null && x.at > r.minute) { nowShown = true; line.push(h`<li class="now-line"><span>${FW.formatTime(r.minute)}</span></li>`); }
-    const t = x.at === null ? "" : FW.formatTime(x.at);
+    const line = [], t = x.at === null ? "" : FW.formatTime(x.at);
+    if (!nowShown && x.at !== null && x.at > r.minute) { nowShown = true; line.push(h`<li class="row now-line"><time>${FW.formatTime(r.minute)}</time><i class="bead"></i><span></span></li>`); }
     if (x.kind === "note") {
       const e = x.entry;
-      line.push(h`<li class="row is-note ${freshInk === e.id ? "is-fresh" : ""}"><span></span><time class="ink">${t}</time><button type="button" class="row-main" data-act="log-edit" data-id="${e.id}">${e.photoId && h`<span class="log-photo"><img data-log-photo="${e.photoId}" alt="${e.text || "Photo taken at " + t}"></span>`}${e.text && h`<span class="ink">${e.text}</span>`}</button></li>`);
+      line.push(h`<li class="row is-note ${freshInk === e.id ? "is-fresh" : ""}"><time class="ink">${t}</time><i class="bead"></i><button type="button" class="row-main" data-act="log-edit" data-id="${e.id}">${e.photoId && h`<span class="log-photo"><img data-log-photo="${e.photoId}" alt="${e.text || "Photo taken at " + t}"></span>`}${e.text && h`<span class="ink">${e.text}</span>`}</button></li>`);
     } else if (x.kind === "expense") {
       const e = x.expense;
-      line.push(h`<li class="row is-cost ${freshInk === e.id ? "is-fresh" : ""}"><span></span><time class="ink">${t}</time><button type="button" class="row-main" data-act="edit-expense" data-id="${e.id}"><span class="ink">${e.title}</span>${trip.collaborators.length > 1 && h`<small>${shortName(trip, e.paidBy)} paid</small>`}<b class="ink cost">${money(trip, e.amount)}</b></button></li>`);
+      line.push(h`<li class="row is-cost ${freshInk === e.id ? "is-fresh" : ""}"><time class="ink">${t}</time><i class="bead"></i><button type="button" class="row-main" data-act="edit-expense" data-id="${e.id}"><span class="ink">${e.title}</span>${trip.collaborators.length > 1 && h`<small>${shortName(trip, e.paidBy)} paid</small>`}<b class="ink cost">${money(trip, e.amount)}</b></button></li>`);
     } else {
-      const s = x.stop, logged = x.arrived !== null;
-      line.push(h`<li class="row is-stop ${logged || s.visited ? "is-logged" : ""} ${x.skipped ? "is-skipped" : ""} ${r.current && r.current.stop === s ? "is-current" : ""} ${freshInk === s.id ? "is-fresh" : ""}"><time class="pencil">${FW.formatTime(x.start)}</time>
-        ${writable ? h`<span class="mark"><button type="button" class="tick" role="checkbox" aria-checked="${String(logged || Boolean(s.visited))}" data-act="${logged || s.visited ? "log-untick" : "log-arrive"}" data-stop="${s.id}" aria-label="Arrived at ${s.name}"><i>${icon("check")}</i></button>
-          ${logged ? h`<button type="button" class="ink stamped" data-act="log-times" data-stop="${s.id}" aria-label="Arrived ${FW.formatTime(x.arrived)}${x.left !== null && ", left " + FW.formatTime(x.left)}. Change the times of ${s.name}">${FW.formatTime(x.arrived)}${x.left !== null && h`<small>to ${FW.formatTime(x.left)}</small>`}</button>` : !s.visited && x.est !== null && x.est - x.start >= 5 && h`<small class="due">~${FW.formatTime(x.est)}</small>`}</span>` : h`<span></span>`}
-        <button type="button" class="row-main" data-act="open-stop" data-stop="${s.id}"><b>${s.name}</b>${logged && Math.abs(x.arrived - x.start) >= 5 && h`<small class="planned">Planned ${FW.formatTime(x.start)}</small>`}${x.skipped && !s.visited ? h`<small>Not logged</small>` : s.notes && !logged && h`<small class="clip">${s.notes}</small>`}</button></li>`);
+      const s = x.stop, logged = x.arrived !== null, been = logged || Boolean(s.visited), now = live && live.stop === s;
+      const time = logged && writable ? h`<button type="button" class="ink stamped" data-act="log-times" data-stop="${s.id}" aria-label="Arrived ${FW.formatTime(x.arrived)}${x.left !== null && ", left " + FW.formatTime(x.left)}. Change the times of ${s.name}">${FW.formatTime(x.arrived)}${x.left !== null && h`<small>to ${FW.formatTime(x.left)}</small>`}</button>`
+        : h`<time class="pencil">${FW.formatTime(x.start)}${!been && x.est !== null && x.est - x.start >= 5 && h`<small class="due">~${FW.formatTime(x.est)}</small>`}</time>`;
+      const words = h`${x.skipped && !s.visited ? h`<small>Not logged</small>` : logged && Math.abs(x.arrived - x.start) >= 5 ? h`<small class="planned">Planned ${FW.formatTime(x.start)}</small>` : ""}${s.notes && !been && h`<small class="clip">${s.notes}</small>`}`;
+      line.push(h`<li class="row is-stop ${been ? "is-logged" : x.skipped ? "is-skipped" : "is-ahead"} ${now ? "is-live" : ""} ${freshInk === s.id ? "is-fresh" : ""}">${time}
+        ${writable ? h`<button type="button" class="tick" role="checkbox" aria-checked="${String(been)}" data-act="${been ? "log-untick" : "log-arrive"}" data-stop="${s.id}" aria-label="Arrived at ${s.name}"><i>${icon("check")}</i></button>` : h`<i class="tick" aria-checked="false"><i></i></i>`}
+        <button type="button" class="row-main" data-act="open-stop" data-stop="${s.id}"><b>${s.name}</b>${words}${stopPhoto(s) && photo(stopPhoto(s), s.category)}</button></li>`);
     }
     return line;
   });

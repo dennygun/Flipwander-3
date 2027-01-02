@@ -139,9 +139,9 @@ function dayLeaf(to) {
 }
 /** The tabs and the bars move while the page is still falling, so nothing is left to change when it lands. */
 function pointAt(day, turning) {
-  const view = $("#view"), tabs = $$(".day-tab", view), tab = tabs[day], box = tab && tab.parentElement;
+  const tabs = $$(".day-tab", $("#view")), tab = tabs[day];
   tabs.forEach((t, n) => t.setAttribute("aria-selected", String(n === day)));
-  if (tab) box.scrollTo({ left: tab.offsetLeft - box.clientWidth / 2 + tab.offsetWidth / 2, behavior: "smooth" });
+  if (tab) showTab(tab);
   if (turning) { document.documentElement.classList.remove("is-compact"); $("#top").classList.remove("has-title"); } else pageTitle();
 }
 /** Turn to a day: forward lifts the right half, back lifts the left. */

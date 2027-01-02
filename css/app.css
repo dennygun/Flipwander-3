@@ -576,3 +576,9 @@ body:has(.page-hero) .top::before { background: color-mix(in oklch, var(--cover)
 @media (min-width: 1024px) { .page-sheet { padding-bottom: 40px; } .page-hero { padding-bottom: 72px; } }
 @media (max-width: 359px) { .tile i { height: 56px; } .page-hero :is(h1, h2) { font-size: var(--t6); } }
 @media (max-height: 500px) and (min-width: 600px) { .page-hero { padding-bottom: 88px; } .page-hero > div { grid-template-columns: minmax(0, 1fr) 304px; column-gap: 24px; max-width: none; } .page-hero > div > * { grid-column: 1; } .page-hero .tiles { grid-area: 1 / 2 / span 4; align-self: center; margin-top: 0; } .tile i { height: 56px; border-radius: 20px; } .page-hero :is(h1, h2) { font-size: var(--t6); } }
+/* On the deep header the row of days fades out under two strips of the bar's own colour. A mask would be drawn anew in every frame of a slide. */
+.tabs-scroll:has(~ .page-hero) { -webkit-mask: none; mask: none; }
+.tabs-scroll:has(~ .page-hero)::before, .tabs-scroll:has(~ .page-hero)::after { content: ""; position: sticky; z-index: 1; flex: none; width: 56px; margin-block: -8px; opacity: 0; pointer-events: none; transition: opacity .2s; --bar: color-mix(in oklch, var(--cover), #fff 9%); }
+.tabs-scroll:has(~ .page-hero)::before { left: calc(var(--side) * -1); margin-right: -64px; background: linear-gradient(90deg, var(--bar), transparent); }
+.tabs-scroll:has(~ .page-hero)::after { right: calc(var(--side) * -1); margin-left: -64px; background: linear-gradient(270deg, var(--bar), transparent); }
+.tabs-scroll.more-left:has(~ .page-hero)::before, .tabs-scroll.more-right:has(~ .page-hero)::after { opacity: 1; }

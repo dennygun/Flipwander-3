@@ -225,7 +225,8 @@ function glowAtStart() {
 /** A strip that scrolls sideways fades on the side where there is more. */
 function fadeEdges(el) {
   const update = () => { const x = Math.abs(el.scrollLeft), rest = el.scrollWidth - el.clientWidth - x; el.classList.toggle("more-left", x > 4); el.classList.toggle("more-right", rest > 4); };
-  el.addEventListener("scroll", () => { el.classList.add("is-moving"); update(); }, { passive: true }); update();
+  update(); if (el.faded) return; el.faded = true;
+  el.addEventListener("scroll", () => { el.classList.add("is-moving"); update(); }, { passive: true });
 }
 window.addEventListener("resize", () => $$(".tabs-scroll, .strip").forEach(el => el.dispatchEvent(new Event("scroll"))));
 /** Leaves a copy of an icon behind that blurs away, so the original can be replaced at once. */

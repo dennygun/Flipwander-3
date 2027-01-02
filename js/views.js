@@ -23,18 +23,18 @@ function render() {
   document.body.dataset.view = state.activeView;
   wearPalette(paletteOf(state.activeView === "home" ? state.trips.find(t => liveDay(t) >= 0) : trip));
   if (trip) { const live = liveDay(trip), shown = state.activeView === "map" ? state.mapScope : state.activeDayIndex; if (clockTrip !== trip.id || shown === live || shown !== clockDay) { clockDay = live; clockTrip = trip.id; } }
-  $('meta[name="theme-color"]').content = theme === "dark" ? "#161b18" : "#f8fbf5";
   document.title = trip && state.activeView !== "home" ? trip.title + " · FlipWander" : "FlipWander";
   $("#top").hidden = false; $("#bottom").hidden = !trip;
-  $("#tabs").innerHTML = trip ? h`${NAV.map(n => h`<button type="button" data-act="go" data-view="${n.view}" ${n.view === state.activeView ? raw('aria-current="page"') : ""}>${n.label}</button>`)}`.s : "";
+  fill($("#tabs"), trip ? h`${NAV.map(n => h`<button type="button" data-act="go" data-view="${n.view}" ${n.view === state.activeView ? raw('aria-current="page"') : ""}>${n.label}</button>`)}`.s : "");
   const inMore = ["grid", "checklist", "budget"].includes(state.activeView);
-  $("#bottom").innerHTML = h`${NAV.slice(0, 5).map(n => h`<button type="button" data-act="go" data-view="${n.view}" ${n.view === state.activeView ? raw('aria-current="page"') : ""}>${icon(n.icon)}<span>${n.label}</span></button>`)}
-    <button type="button" data-act="menu" ${inMore ? raw('aria-current="page"') : ""}>${icon("ellipsis")}<span>More</span></button>`.s;
+  fill($("#bottom"), h`${NAV.slice(0, 5).map(n => h`<button type="button" data-act="go" data-view="${n.view}" ${n.view === state.activeView ? raw('aria-current="page"') : ""}>${icon(n.icon)}<span>${n.label}</span></button>`)}
+    <button type="button" data-act="menu" ${inMore ? raw('aria-current="page"') : ""}>${icon("ellipsis")}<span>More</span></button>`.s);
   const pick = $("#tripSelect");
   pick.hidden = !trip || state.activeView === "home";
-  pick.innerHTML = h`${options(state.trips.map(t => [t.id, t.title]), state.activeTripId)}`.s;
+  fill(pick, h`${options(state.trips.map(t => [t.id, t.title]), state.activeTripId)}`.s);
+  if (trip && pick.value !== state.activeTripId) pick.value = state.activeTripId;
   $$(".needs-trip").forEach(b => { b.hidden = !trip; });
-  $("#account").innerHTML = state.user ? h`<b>${state.user.initials || "?"}</b>`.s : h`${icon("user")}<span>Sign in</span>`.s;
+  fill($("#account"), state.user ? h`<b>${state.user.initials || "?"}</b>`.s : h`${icon("user")}<span>Sign in</span>`.s);
   $("#account").setAttribute("aria-label", state.user ? "Account: " + state.user.name : "Sign in");
   renderSyncStatus();
   if (theMap) { theMap.remove(); theMap = null; }
@@ -46,13 +46,40 @@ function render() {
   }
   $$(".tabs-scroll, .strip", view).forEach(fadeEdges);
   if (drawnView !== state.activeView) { drawnView = state.activeView; const now = $("#bottom [aria-current]"); if (now) now.classList.add("is-new"); }
-  // The phone's own bar at the top takes the colour of the page below it.
-  if ($(".page-hero", view)) $('meta[name="theme-color"]').content = heroInk(theme + (trip.palette || ""));
+  // The phone's own bar at the top takes the colour of the page below it. It is told once, and only of a real change.
+  const bar = $('meta[name="theme-color"]'), ink = $(".page-hero", view) ? heroInk(theme + (trip.palette || "")) : theme === "dark" ? "#161b18" : "#f8fbf5";
+  if (bar.content !== ink) bar.content = ink;
   pageTitle();
   setAmbient(trip); fillWeather(view); fillLogPhotos(view);
   findMissingPhotos();
 }
 let drawnView = "";
+const filled = new WeakMap();
+/** Write into a part of the frame only when it says something new, so the bars stand still while the page below them changes. */
+function fill(el, html) { if (filled.get(el) !== html) { filled.set(el, html); el.innerHTML = html; } }
+/** Put a day on the screen. The row of days above it stays the same row, in the same place: only what differs is changed. */
+function drawDay(view, html) {
+  const box = document.createElement("template"); box.innerHTML = html;
+  const old = $(":scope > .tabs-scroll", view), row = $(".tabs-scroll", box.content), was = old ? $$(".day-tab", old) : [], now = $$(".day-tab", row);
+  if (!old || was.length !== now.length || was[0].dataset.act !== now[0].dataset.act) { view.replaceChildren(box.content); return revealTab(view); }
+  now.forEach((t, n) => {
+    const on = t.getAttribute("aria-selected");
+    if (was[n].innerHTML !== t.innerHTML) was[n].innerHTML = t.innerHTML;
+    if (was[n].getAttribute("aria-selected") !== on) was[n].setAttribute("aria-selected", on);
+  });
+  row.replaceWith();
+  // The row itself is never taken out, not even for a moment: that would stop its glide and send it back to the start.
+  [...view.childNodes].filter(x => x !== old).forEach(x => x.replaceWith());
+  view.append(box.content);
+  const t = was.find(x => x.getAttribute("aria-selected") === "true"); if (t) showTab(t);
+}
+/** Glide the row until this day is in the middle. Already on its way there, it is left alone. */
+function showTab(tab) {
+  const row = tab.parentElement, x = Math.round(Math.max(0, Math.min(row.scrollWidth - row.clientWidth, tab.offsetLeft - row.clientWidth / 2 + tab.offsetWidth / 2)));
+  if (Math.abs(row.scrollLeft - x) < 2 || (row.goal === x && performance.now() - row.since < 1000)) return;
+  row.goal = x; row.since = performance.now();
+  row.scrollTo({ left: x, behavior: calmMotion() ? "instant" : "smooth" });
+}
 const heroInks = {};
 function heroInk(key) {
   if (!heroInks[key]) {
@@ -64,7 +91,8 @@ function heroInk(key) {
 }
 function renderSyncStatus() {
   const [text, ic] = SYNC_TEXT[sync.status], el = $("#syncStatus");
-  if (!el) return;
+  if (!el || (el.dataset.says === sync.status && el.childElementCount)) return;
+  el.dataset.says = sync.status;
   el.className = "sync is-" + sync.status;
   swapIcon(el, ic, () => { el.innerHTML = h`${icon(ic)}<span>${text}</span>`.s; });
   el.title = text; el.setAttribute("aria-label", text);
@@ -224,8 +252,7 @@ function planPage(trip, i) {
 }
 function renderPlan(view, trip) {
   const i = selectedDay();
-  view.innerHTML = planPage(trip, i).s;
-  revealTab(view);
+  drawDay(view, planPage(trip, i).s);
   makeSortable($("#stops"), ids => {
     const d = activeTrip().days[i], old = d.stops, next = ids.map(id => old.find(s => s.id === id));
     if (next.every((s, n) => s === old[n])) return;

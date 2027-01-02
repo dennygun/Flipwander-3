@@ -17,8 +17,7 @@ function renderToday(view, trip) {
     return;
   }
   if (m.status === "upcoming") return renderCountdown(view, trip, m);
-  view.innerHTML = logPage(trip, Math.min(logDay(trip), trip.days.length - 1)).s;
-  revealTab(view);
+  drawDay(view, logPage(trip, Math.min(logDay(trip), trip.days.length - 1)).s);
   freshInk = "";
   showLogHint();
 }

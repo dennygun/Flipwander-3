@@ -123,11 +123,11 @@ function createFold(el, { cur, tgt, box }, dir, sideways) {
     const place = sideways ? `top:0;height:100%;width:50%;left:${first ? 0 : "50%"}` : `left:0;width:100%;height:50%;top:${first ? 0 : "50%"}`;
     const page = sideways ? `top:0;height:100%;width:200%;left:${first ? 0 : "-100%"}` : `left:0;width:100%;height:200%;top:${first ? 0 : "-100%"}`;
     const hinge = sideways ? (first ? "right center" : "left center") : first ? "center bottom" : "center top";
-    return `<div class="fold-half${flap ? " fold-flap" : ""}" style="${place};transform-origin:${hinge}"><div class="fold-page" style="${page}">${html}</div><i></i></div>`;
+    return `${flap ? `<div class="fold-cast" style="${place};transform-origin:${hinge}"></div>` : ""}<div class="fold-half${flap ? " fold-flap" : ""}" style="${place};transform-origin:${hinge}"><div class="fold-page" style="${page}">${html}</div><i></i></div>`;
   };
   // Both faces of the turning half are ready before it moves, so nothing flickers halfway.
   overlay.innerHTML = half(true, next ? cur : tgt) + half(false, next ? tgt : cur) + half(!next, cur, true) + half(next, tgt, true);
-  const [first, second, front, back] = overlay.children, shade = (node, a) => { node.lastElementChild.style.opacity = a; };
+  const [first, second, frontCast, front, backCast, back] = overlay.children, shade = (node, a) => { node.lastElementChild.style.opacity = a; };
   const covered = next ? second : first, landing = next ? first : second;
   // The lifted edge always comes towards the reader.
   const sign = (sideways ? -1 : 1) * (next ? 1 : -1), turn = (node, deg) => { node.style.transform = `${sideways ? "rotateY" : "rotateX"}(${deg}deg)`; };
@@ -137,8 +137,10 @@ function createFold(el, { cur, tgt, box }, dir, sideways) {
   const update = raw => {
     const p = Math.max(0, Math.min(1, raw)), rising = p <= .5, t = rising ? p * 2 : p * 2 - 1;
     front.style.visibility = rising ? "" : "hidden"; back.style.visibility = rising ? "hidden" : "";
-    turn(front, sign * t * 89.5); shade(front, t * .26);
-    turn(back, -sign * (1 - t) * 89.5); shade(back, (1 - t) * .2);
+    // The shadow comes and goes with the height of the page, so nothing vanishes when it lies flat.
+    frontCast.style.opacity = rising ? Math.min(1, t * 2) : 0; backCast.style.opacity = rising ? 0 : Math.min(1, (1 - t) * 2);
+    turn(front, sign * t * 89.5); turn(frontCast, sign * t * 89.5); shade(front, t * .26);
+    turn(back, -sign * (1 - t) * 89.5); turn(backCast, -sign * (1 - t) * 89.5); shade(back, (1 - t) * .2);
     shade(covered, rising ? .3 * (1 - t) : 0); shade(landing, rising ? 0 : t * .18);
   };
 

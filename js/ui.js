@@ -20,6 +20,8 @@ function route(type, attr) {
     const fn = actions[el.dataset[attr]];
     if (!fn) return;
     if (type === "submit") ev.preventDefault();
+    // A day still turning lands first, so whatever is tapped next starts from the day that was chosen.
+    if (type === "click" && liveFold && liveFold.to !== undefined) liveFold.finish();
     try {
       const r = fn(el, ev);
       if (r && r.catch) r.catch(reportError);
@@ -137,8 +139,10 @@ const plural = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 const options = (list, selected) => list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return h`<option value="${v}" ${v === selected ? raw("selected") : ""}>${l}</option>`; });
 const checked = v => v ? raw("checked") : "";
 /** Photo with the category icon behind it, which shows when there is no photo or it fails to load. */
+// While a page lands, photos already on screen are drawn in the same frame instead of a moment later.
+let photosNow = false;
 function photo(url, category = "Sightseeing", { eager = false, alt = "" } = {}) {
-  return h`<span class="photo">${categoryIcon(category)}${url ? h`<img src="${url}" alt="${alt}" ${raw(eager ? "" : 'loading="lazy"')} decoding="async">` : ""}</span>`;
+  return h`<span class="photo">${categoryIcon(category)}${url ? h`<img src="${url}" alt="${alt}" ${raw(photosNow ? 'decoding="sync"' : eager ? 'decoding="async"' : 'loading="lazy" decoding="async"')}>` : ""}</span>`;
 }
 document.addEventListener("error", e => {
   const img = e.target;
@@ -171,7 +175,7 @@ let renderWaiting = false;
 const typing = () => { const a = document.activeElement; return Boolean(a && a.closest("#view") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
 /** Redraw after a background change, but never under someone who is typing or turning a page. */
 function renderWhenIdle() {
-  if (!typing() && !bookFlipping && !document.querySelector(".is-dragging")) { renderWaiting = false; const y = scrollY; render(); window.scrollTo(0, y); return; }
+  if (!typing() && !bookFlipping && !document.querySelector(".is-dragging")) { renderWaiting = false; const y = scrollY; photosNow = true; try { render(); } finally { photosNow = false; } window.scrollTo(0, y); return; }
   if (renderWaiting) return;
   renderWaiting = true;
   const retry = setInterval(() => { if (typing() || bookFlipping) return; clearInterval(retry); if (renderWaiting) renderWhenIdle(); }, 800);

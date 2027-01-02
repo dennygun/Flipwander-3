@@ -21,7 +21,8 @@
     let frame = 0, last = 0, goal = x, how = {}, rest = .5;
     const stop = () => { cancelAnimationFrame(frame); frame = 0; };
     const tick = now => {
-      springStep(s, goal, Math.min(.064, Math.max(0, now - last) / 1000), how.damping, how.response);
+      // The first frame is an ordinary one, however long it took to prepare, so nothing starts with a jump.
+      springStep(s, goal, last ? Math.min(.064, Math.max(0, now - last) / 1000) : .016, how.damping, how.response);
       last = now;
       if (how.until ? how.until(s.x) : Math.abs(s.x - goal) < rest && Math.abs(s.v) < rest * 20) { frame = 0; s.x = goal; s.v = 0; draw(goal); if (how.done) how.done(); return; }
       draw(s.x); frame = requestAnimationFrame(tick);
@@ -33,7 +34,7 @@
       to(target, { velocity = s.v, damping = 1, response = .35, precision = .5, until = null, done = null } = {}) {
         stop(); goal = target; rest = precision; how = { damping, response, until, done }; s.v = velocity;
         if (document.hidden) { s.x = target; s.v = 0; draw(target); if (done) done(); return; }
-        last = performance.now(); frame = requestAnimationFrame(tick);
+        last = 0; frame = requestAnimationFrame(tick);
       }
     };
   }

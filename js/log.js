@@ -265,6 +265,8 @@ async function logPhotoUrl(id) {
 }
 function fillLogPhotos(root) {
   $$("img[data-log-photo]", root).forEach(async img => {
+    const ready = logPhotoUrls.get(img.dataset.logPhoto);
+    if (ready) { if (img.getAttribute("src") !== ready) img.src = ready; return; }
     const url = await logPhotoUrl(img.dataset.logPhoto);
     if (url) img.src = url; else img.parentElement.innerHTML = h`<small>This photo is on the device that took it</small>`.s;
   });

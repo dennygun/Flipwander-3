@@ -45,12 +45,21 @@ function render() {
   $$(".tabs-scroll, .strip", view).forEach(fadeEdges);
   if (drawnView !== state.activeView) { drawnView = state.activeView; const now = $("#bottom [aria-current]"); if (now) now.classList.add("is-new"); }
   // The phone's own bar at the top takes the colour of the page below it.
-  if ($(".page-hero", view)) { const ink = document.createElement("canvas").getContext("2d"); ink.fillStyle = getComputedStyle($("#top"), "::before").backgroundColor; ink.fillRect(0, 0, 1, 1); $('meta[name="theme-color"]').content = "rgb(" + [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3).join(" ") + ")"; }
+  if ($(".page-hero", view)) $('meta[name="theme-color"]').content = heroInk(theme + (trip.palette || ""));
   pageTitle();
   setAmbient(trip); fillWeather(view); fillLogPhotos(view);
   findMissingPhotos();
 }
 let drawnView = "";
+const heroInks = {};
+function heroInk(key) {
+  if (!heroInks[key]) {
+    const ink = document.createElement("canvas").getContext("2d");
+    ink.fillStyle = getComputedStyle($("#top"), "::before").backgroundColor; ink.fillRect(0, 0, 1, 1);
+    heroInks[key] = "rgb(" + [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3).join(" ") + ")";
+  }
+  return heroInks[key];
+}
 function renderSyncStatus() {
   const [text, ic] = SYNC_TEXT[sync.status], el = $("#syncStatus");
   if (!el) return;

@@ -110,6 +110,8 @@ document.addEventListener("keydown", e => {
   turnPage(e.key === "ArrowRight" ? 1 : -1);
 });
 
+/** Two frames on, whatever was just changed is on the screen. */
+const afterPaint = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
 /**
  * Half a page folds over a line through the middle: an upright line when turning sideways, a level one when flipping up or down.
  * Next lifts the right (or lower) half and lays it to the left (or up). Previous does the opposite.
@@ -136,15 +138,18 @@ function createFold(el, { cur, tgt, box }, dir, sideways) {
 
   const update = raw => {
     const p = Math.max(0, Math.min(1, raw)), rising = p <= .5, t = rising ? p * 2 : p * 2 - 1;
-    front.style.visibility = rising ? "" : "hidden"; back.style.visibility = rising ? "hidden" : "";
+    front.style.visibility = rising ? "" : "hidden";
+    // Until its turn the back lies ready, drawn but too faint to see, so it never appears blank halfway.
+    back.style.opacity = rising ? .001 : 1;
     // The shadow comes and goes with the height of the page, so nothing vanishes when it lies flat.
     frontCast.style.opacity = rising ? Math.min(1, t * 2) : 0; backCast.style.opacity = rising ? 0 : Math.min(1, (1 - t) * 2);
     turn(front, sign * t * 89.5); turn(frontCast, sign * t * 89.5); shade(front, t * .26);
-    turn(back, -sign * (1 - t) * 89.5); turn(backCast, -sign * (1 - t) * 89.5); shade(back, (1 - t) * .2);
+    turn(back, rising ? 0 : -sign * (1 - t) * 89.5); turn(backCast, -sign * (1 - t) * 89.5); shade(back, (1 - t) * .2);
     shade(covered, rising ? .3 * (1 - t) : 0); shade(landing, rising ? 0 : t * .18);
   };
 
   const move = Motion.spring(0, update);
+  let turns = 0;
   const fold = {
     dir, sideways,
     get progress() { return move.x; },
@@ -152,17 +157,23 @@ function createFold(el, { cur, tgt, box }, dir, sideways) {
     /** Let go: 1 turns the page, 0 lays it back. velocity is in pages per second. */
     release(end, velocity, onDone) {
       bookFlipping = true; liveFold = fold; fold.onDone = onDone;
-      fold.finish = () => {
+      const turn = ++turns;
+      fold.finish = (flat = false) => {
+        if (turn !== turns) return;
+        turns++;
         // Someone who left the book meanwhile is not pulled back into it.
         const here = overlay.isConnected;
-        move.stop(); bookFlipping = false; liveFold = null; overlay.remove();
+        move.stop(); bookFlipping = false; liveFold = null;
+        // A flat page stays on top until the real one under it has been drawn.
+        if (flat && end === 1) afterPaint(() => overlay.remove()); else overlay.remove();
         if (end === 1 && here && onDone) onDone();
       };
-      move.to(end, { velocity, response: .4, precision: .004, done: fold.finish });
+      // The page first lies completely flat on the screen. Only then is it exchanged, so nothing moves at the end.
+      move.to(end, { velocity, response: .38, precision: .0005, done: () => afterPaint(() => fold.finish(true)) });
     },
     /** A finger on a turning page holds it where it is. */
-    hold() { move.stop(); liveFold = null; },
-    remove() { move.stop(); bookFlipping = false; if (liveFold === fold) liveFold = null; overlay.remove(); }
+    hold() { turns++; move.stop(); liveFold = null; },
+    remove() { turns++; move.stop(); bookFlipping = false; if (liveFold === fold) liveFold = null; overlay.remove(); }
   };
   update(0);
   return fold;

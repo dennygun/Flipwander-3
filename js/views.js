@@ -14,6 +14,8 @@ const selectedDay = () => Math.max(0, state.activeDayIndex);
 
 // ------------------------------------------------------------------ frame
 function render() {
+  // A day still turning does not follow someone to another screen.
+  if (liveFold && liveFold.to !== undefined && state.activeView !== drawnView) liveFold.remove();
   const trip = activeTrip(), view = $("#view");
   if (!trip) state.activeView = "home";
   const theme = prefs.theme === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : prefs.theme;

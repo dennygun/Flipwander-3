@@ -149,7 +149,7 @@ function turnDay(to) {
   if (liveFold) liveFold.finish();
   const from = selectedDay(), leaf = to !== from && dayLeaf(to);
   if (!leaf || calmMotion()) return go({ activeDayIndex: to }, { scroll: false, replace: true });
-  const fold = createFold($("#view"), leaf, to > from ? 1 : -1, true);
+  const fold = createFold(document.body, leaf, to > from ? 1 : -1, true);
   pointAt(to, true);
   fold.to = to; fold.release(1, 0, leaf.commit);
 }
@@ -167,6 +167,7 @@ function turnDay(to) {
     s = { x: t.clientX, y: t.clientY, dx: 0, on: false, speed: Motion.speedometer(), reach: Math.max(180, Math.min(420, view.clientWidth * .6)), from: 0 };
     s.speed.add(t.clientX, t.clientY, e.timeStamp);
     // A page still turning can be caught under the finger.
+    if (liveFold && liveFold.progress > .97) { s = null; liveFold.finish(); return; }
     if (liveFold) { s.fold = liveFold; s.commit = liveFold.onDone; s.to = liveFold.to; liveFold.hold(); s.from = s.fold.progress; s.on = true; }
   }, { passive: true });
   view.addEventListener("touchmove", e => {
@@ -185,7 +186,7 @@ function turnDay(to) {
     if (s.fold && s.fold.dir !== dir) { s.fold.remove(); s.fold = null; }
     if (!s.fold && s.none !== dir) {
       const to = selectedDay() + dir, leaf = dayLeaf(to);
-      if (leaf) { rest(); s.none = 0; s.fold = createFold(view, leaf, dir, true); s.commit = leaf.commit; s.to = s.fold.to = to; } else s.none = dir;
+      if (leaf) { rest(); s.none = 0; s.fold = createFold(document.body, leaf, dir, true); s.commit = leaf.commit; s.to = s.fold.to = to; } else s.none = dir;
     }
     if (s.fold) return s.fold.set(Math.min(.98, Math.abs(dx) / s.reach));
     // Before the first day and after the last there is no page, so this one only gives a little.

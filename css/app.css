@@ -543,7 +543,6 @@ button, a, label, summary, .btn { touch-action: manipulation; }
 [data-view="today"] #view, [data-view="edit"] #view { touch-action: pan-y pinch-zoom; overflow-x: clip; }
 #view.is-sliding > :not(.tabs-scroll, .page-hero, .page-sheet), #view.is-sliding > .page-hero > div, #view.is-sliding .page-sheet > :not(.cols), #view.is-sliding .cols > :not(:has(> .writer)), #view.is-sliding .cols > :has(> .writer) > :not(.writer) { translate: var(--dx, 0); }
 
-#view[data-peek]::after { content: attr(data-peek); position: fixed; z-index: 3; top: 58%; right: 16px; font: 600 var(--t4) var(--sans); color: var(--accent); opacity: var(--peek, 0); pointer-events: none; } #view[data-side="left"]::after { right: auto; left: 16px; }
 
 /* ---------------------------------------------------------------- the menu is the bar, grown; search sits within reach of the thumb */
 .menu-search { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 8px; padding: 0 16px; border-radius: 24px; border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); text-align: left; }
@@ -556,7 +555,8 @@ button, a, label, summary, .btn { touch-action: manipulation; }
 @media (prefers-contrast: more) { .quick { border: 1px solid var(--line-strong); } }
 
 /* ---------------------------------------------------------------- the log: one thing on a deep colour, and the day on a sheet that slides up over it */
-#view:has(.page-hero) { --side: max(var(--pad), (100% - 1240px) / 2 + var(--pad)); max-width: none; padding: 0; }
+.leaf-page { position: absolute; left: 0; width: 100%; } .leaf-page > .page-hero { margin-top: 0; }
+#view:has(.page-hero), .leaf-page { --side: max(var(--pad), (100% - 1240px) / 2 + var(--pad)); } #view:has(.page-hero) { max-width: none; padding: 0; }
 #view:has(.page-hero) > .tabs-scroll { margin: 0; padding-inline: var(--side); }
 .page-hero { margin-top: calc(-1 * (var(--top) + var(--tabs) + env(safe-area-inset-top))); padding: calc(var(--top) + var(--tabs) + 24px + env(safe-area-inset-top)) var(--side) 56px; color: #f8fbf5; background: var(--cover); background: linear-gradient(168deg in oklch, color-mix(in oklch, var(--cover), #fff 14%), var(--cover) 42%, color-mix(in oklch, var(--cover), #000 42%)); }
 .page-hero > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 640px; } .page-hero :is(h1, h2) { font: 700 var(--t7)/1.1 var(--sans); letter-spacing: -.03em; overflow-wrap: anywhere; } .page-hero :is(h1, h2) button { min-height: 44px; text-align: left; font: inherit; letter-spacing: inherit; }

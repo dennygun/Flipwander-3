@@ -114,20 +114,48 @@ addEventListener("popstate", closeQuick);
   bar.addEventListener("click", () => { if (!prefs.knowsHold && ++taps === 5) { prefs.knowsHold = true; savePrefs(); setTimeout(() => { if (!topDialog()) toast("Tip: hold a tab for shortcuts"); }, 700); } });
 })();
 
-// ------------------------------------------------------------------ swipe between the days of the Log and the Plan
+// ------------------------------------------------------------------ the days of the Log and the Plan turn like the pages of the Book
+/** The day on screen and the day after the turn, without the bars, which stay where they are. Null where there is no such day. */
+function dayLeaf(to) {
+  const view = $("#view"), trip = activeTrip(), shown = state.activeView, page = { today: logPage, edit: planPage }[shown], hero = $(":scope > .page-hero", view);
+  if (!page || !hero || to < 0 || to >= trip.days.length) return null;
+  const roof = $(".tabs-scroll", view).getBoundingClientRect(), top = Math.max(0, Math.round(Math.max($("#top").getBoundingClientRect().bottom, roof.bottom))), r = view.getBoundingClientRect();
+  const sheet = (html, y) => {
+    const box = document.createElement("template"); box.innerHTML = html;
+    $$(".tabs-scroll, .writer", box.content).forEach(x => x.remove()); $$("[id]", box.content).forEach(x => x.removeAttribute("id"));
+    return `<div class="leaf"><div class="leaf-page" style="top:${y}px">${box.innerHTML}</div></div>`;
+  };
+  return {
+    cur: sheet($$(":scope > :not(.fold)", view).map(x => x.outerHTML).join(""), hero.getBoundingClientRect().top - top), tgt: sheet(page(trip, to).s, -top),
+    box: { position: "fixed", zIndex: 17, top: top + "px", bottom: 0, left: r.left + "px", right: "auto", width: r.width + "px" },
+    commit: () => { if (state.activeView !== shown || activeTrip() !== trip) return; go({ activeDayIndex: to }, { scroll: false, replace: true }); scrollTo({ top: 0, behavior: "instant" }); thud(); }
+  };
+}
+/** Turn to a day: forward lifts the right half, back lifts the left. */
+function turnDay(to) {
+  if (liveFold) liveFold.finish();
+  const from = selectedDay(), leaf = to !== from && dayLeaf(to);
+  if (!leaf || calmMotion()) return go({ activeDayIndex: to }, { scroll: false, replace: true });
+  const fold = createFold($("#view"), leaf, to > from ? 1 : -1, true);
+  // The tab answers at once, before the page has landed.
+  $$(".day-tab", $("#view")).forEach(t => t.setAttribute("aria-selected", String(Number(t.dataset.day) === to)));
+  fold.release(1, 0, leaf.commit);
+}
 (() => {
   const view = $("#view");
-  let s = null, move = null;
-  const rest = () => { view.classList.remove("is-sliding"); view.style.removeProperty("--dx"); delete view.dataset.peek; };
+  let s = null, move = null, quietUntil = 0;
+  const rest = () => { view.classList.remove("is-sliding"); view.style.removeProperty("--dx"); };
   const draw = x => view.style.setProperty("--dx", x.toFixed(1) + "px");
   const scrolls = el => { for (let x = el; x && x !== view; x = x.parentElement) if (x.scrollWidth > x.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
   view.addEventListener("touchstart", e => {
     s = null;
-    const t = e.touches[0], act = { today: "log-day", edit: "plan-day" }[state.activeView];
+    const t = e.touches[0];
     // The edges belong to the phone's own way back.
-    if (!act || e.touches.length !== 1 || t.clientX < 28 || t.clientX > innerWidth - 28 || !$(".day-tab", view) || e.target.closest("input, textarea, select, [data-grip], .map, .writer, .tabs-scroll") || scrolls(e.target)) return;
-    s = { act, x: t.clientX, y: t.clientY, on: false, speed: Motion.speedometer(), w: view.clientWidth };
+    if (!["today", "edit"].includes(state.activeView) || e.touches.length !== 1 || t.clientX < 28 || t.clientX > innerWidth - 28 || !$(".day-tab", view) || e.target.closest("input, textarea, select, [data-grip], .map, .writer, .tabs-scroll") || scrolls(e.target)) return;
+    s = { x: t.clientX, y: t.clientY, dx: 0, on: false, speed: Motion.speedometer(), reach: Math.max(180, Math.min(420, view.clientWidth * .6)), from: 0 };
     s.speed.add(t.clientX, t.clientY, e.timeStamp);
+    // A page still turning can be caught under the finger.
+    if (liveFold) { s.fold = liveFold; s.commit = liveFold.onDone; liveFold.hold(); s.from = s.fold.progress; s.on = true; }
   }, { passive: true });
   view.addEventListener("touchmove", e => {
     if (!s) return;
@@ -136,30 +164,36 @@ addEventListener("popstate", closeQuick);
     if (!s.on) {
       if (Math.hypot(dx, dy) < 12) return;
       if (Math.abs(dx) < Math.abs(dy) * 1.5 || e.touches.length !== 1) { s = null; return; }
-      s.on = true; s.x = t.clientX; if (move) move.stop();
-      view.classList.add("is-sliding"); return;
+      s.on = true; s.x = t.clientX; if (move) { move.stop(); rest(); } return;
     }
-    const to = selectedDay() + (dx < 0 ? 1 : -1), open = to >= 0 && to < activeTrip().days.length;
-    s.dx = open ? dx : Motion.rubberband(dx, s.w, .3);
-    draw(s.dx);
-    // What comes next is named in the space that opens up.
-    view.dataset.peek = open ? "Day " + (to + 1) : ""; view.dataset.side = dx < 0 ? "right" : "left"; view.style.setProperty("--peek", Math.max(0, Math.min(1, Math.abs(s.dx) / s.w * 4 - .6)).toFixed(2));
+    s.dx = dx;
+    if (calmMotion()) return;
+    if (s.from) return s.fold.set(Math.max(0, Math.min(.98, s.from - s.fold.dir * dx / s.reach)));
+    const dir = dx < 0 ? 1 : -1;
+    if (s.fold && s.fold.dir !== dir) { s.fold.remove(); s.fold = null; }
+    if (!s.fold && s.none !== dir) {
+      const leaf = dayLeaf(selectedDay() + dir);
+      if (leaf) { rest(); s.none = 0; s.fold = createFold(view, leaf, dir, true); s.commit = leaf.commit; } else s.none = dir;
+    }
+    if (s.fold) return s.fold.set(Math.min(.98, Math.abs(dx) / s.reach));
+    // Before the first day and after the last there is no page, so this one only gives a little.
+    view.classList.add("is-sliding"); draw(Motion.rubberband(dx, view.clientWidth, .3));
   }, { passive: true });
   const end = e => {
     const g = s; s = null;
     if (!g || !g.on) return;
-    const v = e.type === "touchcancel" ? 0 : g.speed.read(e.timeStamp).x, dx = g.dx || 0, land = dx + Motion.project(v), step = dx < 0 ? 1 : -1, to = selectedDay() + step;
-    const turn = e.type !== "touchcancel" && to >= 0 && to < activeTrip().days.length && Math.abs(land) > g.w * .35 && land * dx > 0;
-    move = Motion.spring(dx, draw);
-    if (!turn) return move.to(0, { velocity: v, response: .3, done: rest });
-    const arrive = () => {
-      delete view.dataset.peek; go({ activeDayIndex: to }, { replace: true }); thud();
-      if (calmMotion()) return rest();
-      move.set(step * g.w * .6); move.to(0, { response: .32, done: rest });
-    };
-    if (calmMotion()) arrive(); else move.to(-step * g.w, { velocity: v, response: .2, until: x => Math.abs(x) > g.w * .8, done: arrive });
+    const cancelled = e.type === "touchcancel", v = cancelled ? 0 : g.speed.read(e.timeStamp).x;
+    quietUntil = performance.now() + 400;
+    if (g.fold) {
+      const pace = -g.fold.dir * v / g.reach, lands = g.fold.progress + Motion.project(pace, .996);
+      return g.fold.release(!cancelled && lands > .35 ? 1 : 0, pace, g.commit);
+    }
+    if (calmMotion()) { const to = selectedDay() + (g.dx < 0 ? 1 : -1); if (!cancelled && Math.abs(g.dx) > 90 && to >= 0 && to < activeTrip().days.length) turnDay(to); return; }
+    move = Motion.spring(Motion.rubberband(g.dx, view.clientWidth, .3), draw); move.to(0, { velocity: v * .3, response: .3, done: rest });
   };
   view.addEventListener("touchend", end); view.addEventListener("touchcancel", end);
+  // The end of a swipe is not a tap on whatever lies under it.
+  view.addEventListener("click", e => { if (e.isTrusted && performance.now() < quietUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
 })();
 
 // ------------------------------------------------------------------ search through every journey, with the field within reach of the thumb

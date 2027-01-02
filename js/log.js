@@ -11,15 +11,22 @@ const howLate = min => FW.formatDuration(min) + " behind plan";
 
 // ------------------------------------------------------------------ screen
 function renderToday(view, trip) {
-  const now = new Date(), m = { ...FW.tripMoments(trip, now), trip }, live = FW.logDayIndex(trip, now);
+  const now = new Date(), m = { ...FW.tripMoments(trip, now), trip };
   if (m.status === "unscheduled") {
     view.innerHTML = h`${heading("Log", trip.title)}<section class="empty">${icon("calendar-days")}<h2>When do you leave?</h2><p>Set a start date. The log then counts down, and on the road it shows what comes next.</p><button type="button" class="btn primary" data-act="edit-trip">Set the dates</button></section>`.s;
     return;
   }
   if (m.status === "upcoming") return renderCountdown(view, trip, m);
-  const i = Math.min(logDay(trip), trip.days.length - 1), day = trip.days[i], r = FW.dayRecord(trip, i, now), writable = r.isToday || r.isPast, over = live < 0;
+  view.innerHTML = logPage(trip, Math.min(logDay(trip), trip.days.length - 1)).s;
+  revealTab(view);
+  freshInk = "";
+  showLogHint();
+}
+/** One day of the log, as it would look when opened. */
+function logPage(trip, i) {
+  const now = new Date(), day = trip.days[i], r = FW.dayRecord(trip, i, now), writable = r.isToday || r.isPast, over = FW.logDayIndex(trip, now) < 0;
   const tickets = trip.travelWallet.filter(w => w.dayId === day.id || (!w.dayId && w.date === r.iso));
-  view.innerHTML = h`${dayTabs(trip, i, "log-day")}
+  return h`${dayTabs(trip, i, "log-day")}
     ${logHero(trip, r, i, over)}
     <div class="page-sheet">${over && i === 0 ? tripTotals(trip) : ""}
       <header class="log-head">${r.isToday ? h`<h1>${day.title}</h1>` : h`<h2>${r.isPast ? "What happened" : "The plan"}</h2>`}<p>${r.isToday ? "Day " + (i + 1) + " of " + trip.days.length : plural(r.rows.length, "place")}</p></header>
@@ -29,10 +36,7 @@ function renderToday(view, trip) {
           <div class="thread-foot"><p><b>${r.reached} of ${plural(r.rows.length, "place")}</b> <span>${money(trip, r.spent)} spent</span></p>${writable && h`<button type="button" class="icon-btn" data-act="log-share" aria-label="Share this page">${icon("share-2")}</button>`}</div></section>
         ${writable && composer(trip, r)}</div>
       <aside>${tickets.length > 0 && h`<section class="card"><h2>Tickets for this day</h2>${tickets.map(ticketButton)}</section>`}
-</aside></div></div>`.s;
-  revealTab(view);
-  freshInk = "";
-  showLogHint();
+</aside></div></div>`;
 }
 const ticketButton = w => h`<button type="button" class="ticket" data-act="wallet" data-item="${w.id}"><small>${w.type}</small><b>${w.title}</b>${w.reference && h`<code>${w.reference}</code>`}</button>`;
 function tripTotals(trip) {
@@ -153,7 +157,7 @@ function stamp(stopId, field, minutes, message) {
   });
 }
 on({
-  "log-day": el => go({ activeDayIndex: Number(el.dataset.day) }, { scroll: false, replace: true }),
+  "log-day": el => turnDay(Number(el.dataset.day)),
   "log-type": el => { logDraft = el.value; if (!logDraft.trim()) logAsNote = false; showLogHint(); },
   "log-as-note": () => { logAsNote = true; showLogHint(); $("#logLine").focus(); },
   "log-arrive": el => {

@@ -192,14 +192,14 @@ on({ "go-day": el => go({ activeView: "edit", activeDayIndex: Number(el.dataset.
 const ISSUES = { order: "The next stop starts earlier than this one", late: "Too tight for the next stop" };
 /** One of the buttons at the top of the Log and the Plan: a picture on a tile with one word under it. */
 const tile = (act, ic, label, extra = "", title = label) => h`<button type="button" class="tile" data-act="${act}" ${raw(extra)} aria-label="${title}"><i>${icon(ic)}</i><span>${label}</span></button>`;
-function renderPlan(view, trip) {
-  const i = selectedDay(), day = trip.days[i], rows = FW.daySchedule(day.stops), total = FW.dayTotals(day.stops), issues = rows.filter(r => r.issue).length, iso = FW.dayIso(trip, i);
+function planPage(trip, i) {
+  const day = trip.days[i], rows = FW.daySchedule(day.stops), total = FW.dayTotals(day.stops), issues = rows.filter(r => r.issue).length, iso = FW.dayIso(trip, i);
   const cost = day.stops.reduce((n, s) => n + s.cost, 0), been = s => Boolean(s.arrived || s.visited);
   const leg = (r, next) => next && h`<button type="button" class="leg ${r.issue ? "is-bad" : ""}" data-act="leg" data-stop="${r.stop.id}">${icon(MODES[r.stop.transitModeToNext].icon)}<span>${r.leg ? h`${FW.formatDuration(r.leg.minutes)}${r.leg.km > 0 && h` · ${r.leg.km} km`} · ${r.leg.label}` : "Travel time unknown"}</span>${r.issue ? h`<em>${icon("triangle-alert")} ${r.issue === "late" ? "Arrive " + FW.formatDuration(-r.slack) + " late" : ISSUES[r.issue]}</em>` : r.slack >= 45 ? h`<small>${FW.formatDuration(r.slack)} free</small>` : ""}</button>`;
   const add = tile("add-stop", "plus", "Add", 'data-day="' + i + '"', "Add a place"), fix = tile("retime", "clock", "Fix times"), more = tile("day-menu", "ellipsis", "More", "", "Day options");
   const shorten = tile("optimize", "route", "Shorten", "", "Shorten the route"), way = h`<a class="tile" href="${FW.dayRouteUrl(day.stops)}" target="_blank" rel="noopener" aria-label="Day route in Google Maps"><i>${icon("navigation")}</i><span>Directions</span></a>`;
   const tiles = issues ? [fix, add, way, more] : rows.length > 1 ? [add, shorten, way, more] : [add, more];
-  view.innerHTML = h`${dayTabs(trip, i, "plan-day")}
+  return h`${dayTabs(trip, i, "plan-day")}
     <section class="page-hero"><div><p class="kick">Day ${i + 1} of ${trip.days.length}${iso && ", " + FW.formatDate(iso, { weekday: "long", day: "numeric", month: "long" })}</p><h1>${day.title}</h1>${day.editorialNote && h`<p class="words">${day.editorialNote}</p>`}
       <p class="pills">${issues > 0 && h`<span class="pill">${icon("triangle-alert")} ${plural(issues, "place")} too tight</span>`}${weatherChip(trip, i)}${total.minutes > 0 && h`<span class="pill">${FW.formatDuration(total.minutes)} travelling</span>`}</p>
       <div class="tiles">${tiles}</div></div></section>
@@ -209,7 +209,11 @@ function renderPlan(view, trip) {
           <button type="button" class="stop-main" data-act="open-stop" data-stop="${r.stop.id}"><span class="stop-pic">${photo(stopPhoto(r.stop), r.stop.category)}<i class="nth">${been(r.stop) ? icon("check") : n + 1}</i></span><span><b>${r.stop.name}</b><small>${r.stop.category}${r.stop.cost > 0 && " · " + money(trip, r.stop.cost)}${!FW.hasCoords(r.stop) && h` · <i>not on the map</i>`}</small>${r.stop.notes && h`<span class="note">${r.stop.notes}</span>`}</span></button>
           <button type="button" class="icon-btn grip" data-grip data-act="stop-menu" data-stop="${r.stop.id}" aria-label="Options for ${r.stop.name}. Drag, or use the arrow keys, to move it">${icon("grip-vertical")}</button></article>${leg(r, rows[n + 1])}</li>`)}</ol>`}
       <button type="button" class="add-row ${rows.length ? "" : "is-first"}" data-act="add-stop" data-day="${i}"><i>${icon("plus")}</i><span>${rows.length ? "Add a place" : "Add the first place"}</span></button>
-    </section><aside class="plan-map"><div id="map" class="map"></div></aside></div></div>`.s;
+    </section><aside class="plan-map"><div id="map" class="map"></div></aside></div></div>`;
+}
+function renderPlan(view, trip) {
+  const i = selectedDay();
+  view.innerHTML = planPage(trip, i).s;
   revealTab(view);
   makeSortable($("#stops"), ids => {
     const d = activeTrip().days[i], old = d.stops, next = ids.map(id => old.find(s => s.id === id));
@@ -285,7 +289,7 @@ function makeSortable(list, onDone) {
   };
 }
 on({
-  "plan-day": el => go({ activeDayIndex: Number(el.dataset.day) }, { scroll: false, replace: true }),
+  "plan-day": el => turnDay(Number(el.dataset.day)),
   retime: () => { closeAllDialogs(); const d = activeTrip().days[selectedDay()]; undoable("Times updated from travel and stay lengths", () => { d.stops = FW.retimeDay(d.stops); }); },
   optimize: () => {
     closeAllDialogs();

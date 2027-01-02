@@ -241,17 +241,28 @@ function weatherFor(spot, iso) {
 function weatherChip(trip, dayIndex, stop = null) {
   const iso = FW.dayIso(trip, dayIndex), day = trip.days[dayIndex];
   const spot = stop && FW.hasCoords(stop) ? stop : day && day.stops.find(FW.hasCoords);
-  return spot && iso ? h`<span class="wx" data-wx="${spot.lat},${spot.lng},${iso}"></span>` : "";
+  if (!spot || !iso) return "";
+  const key = spot.lat + "," + spot.lng + "," + iso, w = weatherSeen.get(key);
+  // Weather already looked up is written at once, so a page does not move when it arrives a moment later.
+  return w === undefined ? h`<span class="wx" data-wx="${key}"></span>` : w && h`<span class="wx ${w.typical ? "is-typical" : ""}" title="${weatherTitle(w)}">${weatherText(w)}</span>`;
+}
+const weatherSeen = new Map();
+const weatherText = w => h`${icon(weatherKind(w.code).icon)}<b>${w.min}–${w.max}°</b>${w.rain >= 30 ? h`<span>${w.rain}% rain</span>` : ""}`;
+const weatherTitle = w => weatherKind(w.code).label + (w.typical ? " · the same date in " + w.year : " · forecast");
+/** Ask for the weather of a day before it is opened. */
+function expectWeather(trip, dayIndex) {
+  const iso = FW.dayIso(trip, dayIndex), spot = trip.days[dayIndex].stops.find(FW.hasCoords), key = spot && spot.lat + "," + spot.lng + "," + iso;
+  if (spot && iso && !weatherSeen.has(key)) weatherFor({ lat: Number(spot.lat), lng: Number(spot.lng) }, iso).then(w => { if (w) weatherSeen.set(key, w); });
 }
 function fillWeather(root = document) {
   $$(".wx[data-wx]", root).forEach(el => {
-    const [lat, lng, iso] = el.dataset.wx.split(",");
+    const key = el.dataset.wx, [lat, lng, iso] = key.split(",");
     el.removeAttribute("data-wx");
     weatherFor({ lat: Number(lat), lng: Number(lng) }, iso).then(w => {
       if (!w) return el.remove();
-      const k = weatherKind(w.code);
-      el.innerHTML = h`${icon(k.icon)}<b>${w.min}–${w.max}°</b>${w.rain >= 30 ? h`<span>${w.rain}% rain</span>` : ""}`.s;
-      el.title = k.label + (w.typical ? " · the same date in " + w.year : " · forecast");
+      weatherSeen.set(key, w);
+      el.innerHTML = weatherText(w).s;
+      el.title = weatherTitle(w);
       el.classList.toggle("is-typical", w.typical);
     });
   });

@@ -41,11 +41,12 @@ function renderBook(view, trip) {
   if (state.activeDayIndex >= 0) return renderDaily(view, trip);
   state.bookPageIndex = Math.max(0, Math.min(state.bookPageIndex, getBookPages(trip).length - 1));
   view.innerHTML = '<div id="book" class="book">' + bookPageHtml(trip, state.bookPageIndex) + "</div>";
+  getBookPages(trip)[state.bookPageIndex].forEach(d => expectWeather(trip, d));
   attachFluidSwipe($("#book"));
 }
 function dayPageHtml(trip, i, attrs = "") {
   const day = trip.days[i], rows = FW.daySchedule(day.stops), written = bookNotes(trip, i), total = FW.dayTotals(day.stops), date = FW.formatDate(FW.dayIso(trip, i), { weekday: "long", day: "numeric", month: "long" });
-  return h`<div class="daily-bar"><button type="button" class="btn small" data-act="book-cover">${icon("book-open")} Cover</button><span class="muted small">Day ${i + 1} of ${trip.days.length}</span><span class="btn-row"><button type="button" class="btn small" data-act="go" data-view="edit">${icon("pencil")} Edit</button><button type="button" class="icon-btn" data-act="book-day" data-step="-1" aria-label="${i ? "Previous day" : "Back to the cover"}">${icon("chevron-left")}</button><button type="button" class="icon-btn" data-act="book-day" data-step="1" ${i < trip.days.length - 1 ? "" : raw("disabled")} aria-label="Next day">${icon("chevron-right")}</button></span></div>
+  return h`<div class="daily-bar"><button type="button" class="btn small" data-act="book-days">${icon("layout-grid")} Days</button><span class="muted small">Day ${i + 1} of ${trip.days.length}</span><span class="btn-row"><button type="button" class="btn small" data-act="go" data-view="edit">${icon("pencil")} Edit</button><button type="button" class="icon-btn" data-act="book-day" data-step="-1" aria-label="${i ? "Previous day" : "Back to the cover"}">${icon("chevron-left")}</button><button type="button" class="icon-btn" data-act="book-day" data-step="1" ${i < trip.days.length - 1 ? "" : raw("disabled")} aria-label="Next day">${icon("chevron-right")}</button></span></div>
     <div ${raw(attrs || 'class="daily"')}><aside><div class="day-tile hero">${dayMosaic(day)}<span class="tile-copy"><span class="kicker">Day ${i + 1}${date && " / " + date}</span><b>${day.title}</b><small>${plural(day.stops.length, "place")}${total.minutes > 0 && " · " + FW.formatDuration(total.minutes) + " travelling"}</small></span></div>
       ${day.editorialNote && h`<p class="standfirst">${day.editorialNote}</p>`}<p>${weatherChip(trip, i)}</p><button type="button" class="btn" data-act="day-on-map" data-day="${i}">${icon("map")} See this day on the map</button></aside>
     <section>${written.before}${rows.length ? rows.map((r, n) => { const s = r.stop, next = rows[n + 1]; return h`<article class="story" data-story="${s.id}"><button type="button" class="story-photo" data-act="open-stop" data-stop="${s.id}" tabindex="-1" aria-hidden="true">${photo(stopPhoto(s), s.category)}</button><div><p class="kicker">${s.arrived ? h`<span class="ink">${s.arrived.slice(11)}</span>` : FW.formatTime(r.start)}${s.cost > 0 && " · " + money(trip, s.cost)}</p><h2><button type="button" data-act="open-stop" data-stop="${s.id}">${s.name}</button></h2>${(s.notes || s.summary) && h`<p class="story-text">${s.notes || s.summary}</p>`}</div></article>${written.after.get(s.id)}
@@ -53,9 +54,7 @@ function dayPageHtml(trip, i, attrs = "") {
       ${i < trip.days.length - 1 && h`<button type="button" class="next-day" data-act="book-day" data-step="1"><span class="kicker">Next chapter</span><b>${trip.days[i + 1].title}</b>${icon("arrow-right")}</button>`}</section></div>`.s;
 }
 function renderDaily(view, trip) {
-  const anim = state.flipDirection === "none" ? "" : " flip-" + state.flipDirection;
-  state.flipDirection = "none";
-  view.innerHTML = dayPageHtml(trip, state.activeDayIndex, `id="book" class="daily${anim}"`);
+  view.innerHTML = dayPageHtml(trip, state.activeDayIndex, `id="book" class="daily"`);
   attachFluidSwipe($("#book"));
 }
 /** Notes and photos from the log, placed after the stop where they were written. */
@@ -81,12 +80,12 @@ function leafAt(dir, el) {
   // A day is longer than the screen, so the part in view turns, bars left out, and the next day starts at its top.
   const view = $("#view"), r = view.getBoundingClientRect(), css = getComputedStyle(view), pad = k => parseFloat(css[k]), at = el.getBoundingClientRect(), roof = $("#top").getBoundingClientRect().bottom;
   const sheet = (html, top) => `<div class="leaf"><div style="position:absolute;top:${top}px;left:${r.left + pad("paddingLeft")}px;width:${r.width - pad("paddingLeft") - pad("paddingRight")}px">${html}</div></div>`;
-  const now = view.innerHTML.replace(/ id="book"/, "").replace(/ flip-(next|prev)"/, '"');
+  const now = view.innerHTML.replace(/ id="book"/, "");
   return {
     cur: sheet(now, r.top + pad("paddingTop") - roof),
     tgt: sheet(to < 0 ? '<div class="book">' + bookPageHtml(trip, 0) + "</div>" : dayPageHtml(trip, to), pad("paddingTop")),
     box: { left: -at.left + "px", top: roof - at.top + "px", width: document.documentElement.clientWidth + "px", height: innerHeight - roof + "px" },
-    commit: () => go(to < 0 ? { activeDayIndex: -1, bookPageIndex: 0 } : { activeDayIndex: to, flipDirection: "none" }, { replace: to >= 0 })
+    commit: () => go(to < 0 ? { activeDayIndex: -1, bookPageIndex: 0 } : { activeDayIndex: to }, { replace: to >= 0 })
   };
 }
 /** Turn one page. Sideways is the way of a book; a pull up or down at the end of a day flips over the top. */
@@ -101,8 +100,8 @@ function turnPage(dir, sideways = true) {
 on({
   "book-page": el => turnPage(Number(el.dataset.step)),
   "book-day": el => turnPage(Number(el.dataset.step)),
-  "book-cover": () => go({ activeDayIndex: -1, bookPageIndex: 0 }),
-  "open-day": el => go({ activeView: "flip", activeDayIndex: Number(el.dataset.day), flipDirection: "next" }),
+  "book-days": () => closeDay(),
+  "open-day": el => openDay(el, Number(el.dataset.day)),
   "day-on-map": el => go({ activeView: "map", mapScope: Number(el.dataset.day) })
 });
 document.addEventListener("keydown", e => {
@@ -179,6 +178,79 @@ function createFold(el, { cur, tgt, box }, dir, sideways) {
   return fold;
 }
 
+// ------------------------------------------------------------------ a day comes out of its tile
+/**
+ * The genie: a page pours out of a tile, and back into it. The edge far from the tile goes first, the near one is still held by it.
+ * The page is cut into bands, and each band is pulled into the shape between two rows, so the sides run on as one curve.
+ */
+function createGenie(tile, html, top) {
+  const view = $("#view"), r = view.getBoundingClientRect(), css = getComputedStyle(view), pad = k => parseFloat(css[k]), roof = Math.round($("#top").getBoundingClientRect().bottom);
+  const W = document.documentElement.clientWidth, H = innerHeight - roof, overlay = document.createElement("div");
+  overlay.className = "genie"; overlay.inert = true; overlay.setAttribute("aria-hidden", "true"); overlay.style.top = roof + "px";
+  overlay.innerHTML = `<i></i><div class="genie-page"><div class="genie-band"><div class="leaf" style="top:${-roof}px;height:${innerHeight}px"><div style="position:absolute;top:${roof + top + pad("paddingTop")}px;left:${r.left + pad("paddingLeft")}px;width:${r.width - pad("paddingLeft") - pad("paddingRight")}px">${html}</div></div></div></div>`;
+  const [scrim, page] = overlay.children, first = page.firstElementChild;
+  // Whole steps of 8 px are whole dots on every screen, so the resting page is as sharp as the real one.
+  const tall = Math.max(48, Math.ceil(H / 8 / 8) * 8), count = Math.ceil(H / tall);
+  Object.assign(first.style, { width: W + "px", height: H + "px" });
+  document.body.append(overlay);
+  // What lies below the screen is left out of the copies.
+  const low = $$(".daily > section > *", first).filter(x => x.getBoundingClientRect().top > innerHeight); low.forEach(x => x.replaceWith());
+  first.style.height = tall + 1 + "px";
+  const bands = [first];
+  for (let n = 1; n < count; n++) { const b = first.cloneNode(true), leaf = b.firstElementChild; leaf.style.top = -roof - n * tall + "px"; bands.push(b); }
+  page.append(...bands.slice(1));
+  fillWeather(overlay); fillLogPhotos(overlay);
+  const from = tile, upward = from.top + from.height / 2 > H / 2;
+  const ease = (p, late, d) => { const q = Math.max(0, Math.min(1, p * (1 + late) - late * d)); return q * q * (3 - 2 * q); };
+  /** Where the row at this height of the page is now: left, right and how far down. */
+  const row = (y, p) => {
+    const u = y / H, d = upward ? Math.min(1, u) : Math.max(0, 1 - u), a = ease(p, .9, d), b = ease(p, .5, d);
+    return { l: from.left * (1 - a), r: (from.left + from.width) * (1 - a) + W * a, y: (from.top + u * from.height) * (1 - b) + y * b };
+  };
+  const update = raw => {
+    const p = Math.max(0, Math.min(1, raw));
+    page.style.opacity = Math.min(1, p / .14); scrim.style.opacity = Math.min(1, p * 2) * .3;
+    bands.forEach((band, n) => {
+      const a = row(n * tall, p), b = row((n + 1) * tall, p), w = a.r - a.l, D = w / (b.r - b.l), y = Math.max(a.y + .5, b.y);
+      band.style.transform = `matrix3d(${w / W},0,0,0,${(b.l * D - a.l) / tall},${(y * D - a.y) / tall},0,${(D - 1) / tall},0,0,1,0,${a.l},${a.y},0,1)`;
+    });
+  };
+  return { overlay, update };
+}
+/** Run a genie from 0 (the tile) to 1 (the page), or back. A tap meanwhile finishes it at once. */
+function playGenie({ overlay, update }, end, onDone) {
+  let over = false;
+  const leave = soft => { if (!soft) return overlay.remove(); overlay.classList.add("is-gone"); setTimeout(() => overlay.remove(), 320); };
+  const stop = () => { over = true; move.stop(); bookFlipping = false; if (liveFold === run) liveFold = null; };
+  const run = {
+    genie: true, to: null, get progress() { return move.x; },
+    finish(landed = false) { if (over) return; stop(); if (onDone) onDone(); if (end && landed) afterPaint(() => leave(true)); else leave(false); },
+    hold() {}, remove() { if (over) return; stop(); overlay.remove(); }
+  };
+  const move = Motion.spring(1 - end, update);
+  update(1 - end); bookFlipping = true; liveFold = run;
+  move.to(end, { response: .5, precision: .005, done: () => end ? afterPaint(() => run.finish(true)) : run.finish() });
+}
+/** Where a tile is, measured from the bottom of the top bar. */
+const tileBox = el => { const r = el.getBoundingClientRect(), roof = Math.round($("#top").getBoundingClientRect().bottom); return { left: r.left, top: r.top - roof, width: r.width, height: r.height }; };
+function withPhotosNow(fn) { photosNow = true; try { return fn(); } finally { photosNow = false; } }
+function openDay(el, day) {
+  if (liveFold) liveFold.finish(); else if (bookFlipping) return;
+  const trip = activeTrip(), show = () => { if (state.activeView === "flip" && activeTrip() === trip) withPhotosNow(() => go({ activeDayIndex: day })); };
+  if (calmMotion() || state.activeView !== "flip" || !el.isConnected) return go({ activeView: "flip", activeDayIndex: day });
+  playGenie(createGenie(tileBox(el), withPhotosNow(() => dayPageHtml(trip, day)), 0), 1, show);
+}
+/** Back to the page this day is on. The day goes into its own tile again. */
+function closeDay() {
+  if (liveFold) liveFold.finish();
+  const trip = activeTrip(), day = state.activeDayIndex, home = { activeDayIndex: -1, bookPageIndex: Math.max(0, getBookPages(trip).findIndex(p => p.includes(day))) };
+  if (calmMotion() || day < 0) return go(home);
+  const now = $("#view").innerHTML.replace(/ id="book"/, ""), y = scrollY;
+  withPhotosNow(() => go(home)); scrollTo({ top: 0, behavior: "instant" });
+  const tile = $(`.day-tile[data-day="${day}"]`, $("#book"));
+  if (tile) playGenie(createGenie(tileBox(tile), now, -y), 0);
+}
+
 /** The page follows the finger in the direction it moves, turns by where the flick was heading, and can be caught mid-turn. */
 function attachFluidSwipe(el) {
   if (!el) return;
@@ -189,6 +261,8 @@ function attachFluidSwipe(el) {
   const soft = d => Motion.rubberband(d * .4, 60);
 
   const begin = (x, y, t) => {
+    // A day still growing out of its tile, or going back into it, is simply there at once.
+    if (liveFold && liveFold.genie) { liveFold.finish(); return; }
     startX = x; startY = y; delta = 0; tilt = null; sideways = null; grabbed = 0;
     fold = liveFold;
     if (fold) { fold.hold(); grabbed = fold.progress; sideways = fold.sideways; commit = fold.onDone; }

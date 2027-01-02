@@ -25,11 +25,11 @@ function renderToday(view, trip) {
       <header class="log-head">${r.isToday ? h`<h1>${day.title}</h1>` : h`<h2>${r.isPast ? "What happened" : "The plan"}</h2>`}<p>${r.isToday ? "Day " + (i + 1) + " of " + trip.days.length : plural(r.rows.length, "place")}</p></header>
       <div class="cols wide-left"><div>
         <section class="thread" aria-label="Log of day ${i + 1}">
-          ${r.isToday && !r.timeline.some(x => x.kind !== "stop" || x.arrived !== null) && h`<p class="thread-tip">Type anything below: <b class="ink">ramen 1200</b> adds an expense, <b class="ink">arrived</b> ticks off the place, the rest is a note.</p>`}${r.timeline.length ? h`<ol>${logRows(trip, r, writable)}</ol>` : h`<p class="thread-tip">Nothing planned${writable ? ". Write the first line below." : " yet."}</p>`}
-          <div class="thread-foot"><span>${r.reached} of ${plural(r.rows.length, "place")}</span><span>${money(trip, r.spent)} spent</span></div></section>
+          ${r.isToday && !r.timeline.some(x => x.kind !== "stop" || x.arrived !== null) && h`<p class="thread-tip">Type anything below: <b class="ink">ramen 1200</b> adds an expense, <b class="ink">arrived</b> ticks off the place, the rest is a note.</p>`}${r.timeline.length ? h`<ol>${logRows(trip, r, writable)}${r.isToday && h`<li class="row add-line"><span></span><i class="tick"><i>${icon("plus")}</i></i><button type="button" class="row-main" data-act="add-stop" data-day="${i}">Add a place</button></li>`}</ol>` : h`<p class="thread-tip">Nothing planned${writable ? ". Write the first line below." : " yet."}</p>`}
+          <div class="thread-foot"><p><b>${r.reached} of ${plural(r.rows.length, "place")}</b> <span>${money(trip, r.spent)} spent</span></p>${writable && h`<button type="button" class="icon-btn" data-act="log-share" aria-label="Share this page">${icon("share-2")}</button>`}</div></section>
         ${writable && composer(trip, r)}</div>
       <aside>${tickets.length > 0 && h`<section class="card"><h2>Tickets for this day</h2>${tickets.map(ticketButton)}</section>`}
-        <div class="log-tools">${r.isToday && (r.current || r.next) && h`<button type="button" class="btn" data-act="log-share">${icon("share-2")} Share this page</button><button type="button" class="btn" data-act="add-stop" data-day="${i}">${icon("plus")} Add a place</button><button type="button" class="btn" data-act="wallet">${icon("ticket")} Wallet</button>`}${over && FW.settleUp(trip).transfers.length > 0 && h`<button type="button" class="btn" data-act="go" data-view="budget">${icon("scale")} Settle the costs</button>`}</div></aside></div></div>`.s;
+</aside></div></div>`.s;
   revealTab(view);
   freshInk = "";
   showLogHint();
@@ -53,10 +53,10 @@ function logHero(trip, r, i, over) {
   const { current, next } = r, at = r.isToday && (current || next), day = trip.days[i], date = FW.formatDate(r.iso, { weekday: "long", day: "numeric", month: "long" });
   const stop = s => 'data-stop="' + escapeHtml(s.id) + '"', way = s => h`<a class="tile" href="${FW.directionsUrl(null, s, "transit")}" target="_blank" rel="noopener" aria-label="Directions to ${s.name}"><i>${icon("navigation")}</i><span>Directions</span></a>`;
   const shot = h`<label class="tile"><i>${icon("camera")}</i><span>Photo</span><input type="file" accept="image/*" multiple data-change="log-photo" aria-label="Add photos"></label>`, cost = tile("add-expense", "wallet", "Expense", "", "Add expense"), share = tile("log-share", "share-2", "Share", "", "Share this page"), wallet = tile("wallet", "ticket", "Wallet"), add = tile("add-stop", "plus", "Add place", 'data-day="' + i + '"');
-  const findable = navigator.geolocation && r.rows.filter(x => FW.hasCoords(x.stop)).length > 1;
-  const tiles = at && current ? [tile("log-left", "log-out", "Leaving", stop(current.stop), "Leaving now"), next ? way(next.stop) : share, shot, cost]
-    : at ? [tile("log-arrive", "check", "Arrived", stop(next.stop)), way(next.stop), findable ? tile("log-locate", "locate-fixed", "Find me", "", "Which stop is this?") : shot, cost]
-      : r.isToday ? [shot, cost, share, wallet] : r.isPast ? [share, shot, wallet, add] : [add, wallet, share];
+  const settle = over && FW.settleUp(trip).transfers.length > 0 && tile("go", "scale", "Settle", 'data-view="budget"', "Settle the costs"), more = tile("log-more", "ellipsis", "More", "", "More for this day");
+  const tiles = at && current ? [tile("log-left", "log-out", "Leaving", stop(current.stop), "Leaving now"), next ? way(next.stop) : shot, cost, more]
+    : at ? [tile("log-arrive", "check", "Arrived", stop(next.stop)), way(next.stop), cost, more]
+      : r.isToday ? [shot, cost, share, wallet] : r.isPast ? [share, shot, settle || wallet, add] : [add, wallet, share];
   const tomorrow = trip.days[i + 1], first = tomorrow && FW.daySchedule(tomorrow.stops)[0];
   const big = at ? h`<h2><button type="button" data-act="open-stop" ${raw(stop(at.stop))}>${at.stop.name}</button></h2>` : r.isToday ? h`<h2>${r.rows.length ? "That was the plan for today" : "A free day"}</h2>` : h`<h1>${day.title}</h1>`;
   const words = at ? current ? next && h`Then <b>${next.stop.name}</b>, ${FW.formatTime(next.start)}. ${nextWords(r)}` : nextWords(r) : r.isToday ? first ? h`Tomorrow starts at ${FW.formatTime(first.start)}: ${first.stop.name}` : "Write down how it went while you still remember." : date;
@@ -188,7 +188,12 @@ on({
       if (expense) t.expenses.unshift(expense); else t.log.push({ id, at: FW.stampAt(r.iso, minutes), text: p.kind === "note" ? p.text : line });
     });
   },
+  "log-more": () => {
+    const trip = activeTrip(), i = Math.min(logDay(trip), trip.days.length - 1), findable = navigator.geolocation && trip.days[i].stops.filter(FW.hasCoords).length > 1;
+    openDialog({ title: "Day " + (i + 1), eyebrow: trip.days[i].title, size: "sm", cls: "menu", body: h`${menuItem("log-share", "share-2", "Share this page")}${menuItem("wallet", "ticket", "Wallet")}${findable && menuItem("log-locate", "locate-fixed", "Find where I am")}${menuItem("add-stop", "plus", "Add a place", 'data-day="' + i + '"')}` });
+  },
   "log-locate": el => {
+    closeAllDialogs();
     el.disabled = true;
     navigator.geolocation.getCurrentPosition(pos => {
       el.disabled = false;
@@ -349,6 +354,7 @@ async function drawLogPage(trip, i, costs = true) {
 }
 on({
   "log-share": () => {
+    closeAllDialogs();
     const { trip, i, r } = currentRecord();
     const d = openDialog({ title: "Share this page", body: h`${r.soFar > 0 && h`<label class="check-line"><input type="checkbox" data-change="log-page-costs" checked> Show expenses and totals</label>`}<p class="muted" id="pageWait">Drawing the page…</p><img id="pageShot" class="page-shot" alt="Picture of the log of day ${i + 1}" hidden><div class="btn-row end sticky"><button type="button" class="btn primary" data-act="log-send" disabled>${icon("share-2")} Share picture</button></div>` });
     Object.assign(d, { tripId: trip.id, day: i });

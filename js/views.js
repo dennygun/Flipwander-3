@@ -44,6 +44,8 @@ function render() {
   }
   $$(".tabs-scroll, .strip", view).forEach(fadeEdges);
   if (drawnView !== state.activeView) { drawnView = state.activeView; const now = $("#bottom [aria-current]"); if (now) now.classList.add("is-new"); }
+  // The phone's own bar at the top takes the colour of the page below it.
+  if ($(".page-hero", view)) { const ink = document.createElement("canvas").getContext("2d"); ink.fillStyle = getComputedStyle($("#top"), "::before").backgroundColor; ink.fillRect(0, 0, 1, 1); $('meta[name="theme-color"]').content = "rgb(" + [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3).join(" ") + ")"; }
   pageTitle();
   setAmbient(trip); fillWeather(view); fillLogPhotos(view);
   findMissingPhotos();
@@ -207,7 +209,6 @@ function renderPlan(view, trip) {
           <button type="button" class="stop-main" data-act="open-stop" data-stop="${r.stop.id}"><span class="stop-pic">${photo(stopPhoto(r.stop), r.stop.category)}<i class="nth">${been(r.stop) ? icon("check") : n + 1}</i></span><span><b>${r.stop.name}</b><small>${r.stop.category}${r.stop.cost > 0 && " · " + money(trip, r.stop.cost)}${!FW.hasCoords(r.stop) && h` · <i>not on the map</i>`}</small>${r.stop.notes && h`<span class="note">${r.stop.notes}</span>`}</span></button>
           <button type="button" class="icon-btn grip" data-grip data-act="stop-menu" data-stop="${r.stop.id}" aria-label="Options for ${r.stop.name}. Drag, or use the arrow keys, to move it">${icon("grip-vertical")}</button></article>${leg(r, rows[n + 1])}</li>`)}</ol>`}
       <button type="button" class="add-row ${rows.length ? "" : "is-first"}" data-act="add-stop" data-day="${i}"><i>${icon("plus")}</i><span>${rows.length ? "Add a place" : "Add the first place"}</span></button>
-      ${issues > 0 ? h`<button type="button" class="btn small" data-act="optimize">${icon("route")} Shorten the route</button>` : rows.length > 1 && h`<button type="button" class="btn small" data-act="retime">${icon("clock")} Fix times</button>`}
     </section><aside class="plan-map"><div id="map" class="map"></div></aside></div></div>`.s;
   revealTab(view);
   makeSortable($("#stops"), ids => {
@@ -285,8 +286,9 @@ function makeSortable(list, onDone) {
 }
 on({
   "plan-day": el => go({ activeDayIndex: Number(el.dataset.day) }, { scroll: false, replace: true }),
-  retime: () => { const d = activeTrip().days[selectedDay()]; undoable("Times updated from travel and stay lengths", () => { d.stops = FW.retimeDay(d.stops); }); },
+  retime: () => { closeAllDialogs(); const d = activeTrip().days[selectedDay()]; undoable("Times updated from travel and stay lengths", () => { d.stops = FW.retimeDay(d.stops); }); },
   optimize: () => {
+    closeAllDialogs();
     const d = activeTrip().days[selectedDay()], r = FW.optimizeOrder(d.stops);
     if (r.reason) return toast({ few: "Add at least four places first", location: "Every place needs a map location first. Edit the ones marked “not on the map”.", best: "This is already the shortest order" }[r.reason]);
     undoable("Saved about " + r.savedKm + " km. Check opening hours.", () => { d.stops = FW.retimeDay(r.order); });

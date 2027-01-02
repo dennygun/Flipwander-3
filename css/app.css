@@ -207,7 +207,6 @@ html:not(.is-scrolled) [data-view="home"]:has(.lead) .top::before { opacity: 0; 
 .tasks li > div { flex: 1; min-width: 0; } .tasks b { display: block; font-weight: 600; } .tasks small { display: block; } .tasks li > .ic { color: var(--line-strong); } .tasks .is-ok > .ic { color: var(--accent); }
 .log-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 16px; } .log-head :is(h1, h2) { font: 700 var(--t5)/1.2 var(--sans); } .log-head p { color: var(--muted); font-size: var(--t2); }
 .pace { font-weight: 600; color: var(--accent); } .pace.is-late { color: var(--rust); }
-.log-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .ink { font-family: var(--hand); font-weight: 500; color: var(--pen); } .pencil { color: var(--pencil); }
 
 /* One thread runs through the day: an ink line as far as you have come, pencil dashes for what is still a plan. Times on its left, life on its right. */
@@ -230,7 +229,10 @@ i.tick > i { margin-top: 12px; } .tick:active > i { scale: .84; transition-durat
 .tick[aria-checked="true"] > i { background: var(--pen); border-color: var(--pen); } .tick[aria-checked="true"] .ic { opacity: 1; }
 .is-fresh .tick > i { animation: tick-in .4s cubic-bezier(.2, 1.4, .4, 1); } @keyframes tick-in { from { scale: .5; } } .is-fresh .tick .ic path { stroke-dasharray: 24; animation: tick-draw .3s .12s ease-out backwards; } @keyframes tick-draw { from { stroke-dashoffset: 24; } } .is-fresh::before { transform-origin: 0 0; animation: grow-line .5s ease-out; } @keyframes grow-line { from { transform: scaleY(0); } }
 .row.now-line > time { color: var(--rust); font-weight: 600; padding-block: 4px; } .now-line .bead { background: var(--rust); margin-top: 11px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--rust) 22%, transparent); } .now-line > span { height: 2px; margin: 15px 0 0 8px; background: linear-gradient(90deg, var(--rust), transparent); opacity: .6; } .row.now-line::before { background: linear-gradient(var(--pen) 50%, transparent 0); } .row.now-line:first-child::before { display: none; }
-.thread-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; padding-block: 12px; border-top: 1px solid var(--line-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* The day closes with its own sum, and a way to share it. */
+.thread-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; } .thread-foot b { display: block; font: 600 var(--t4)/1.3 var(--sans); } .thread-foot p > span { color: var(--muted); } .thread-foot .icon-btn { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--sunk); color: var(--accent); }
+/* The line ends where the next place would go. */
+.row.add-line::before { background: repeating-linear-gradient(var(--line-strong) 0 4px, transparent 4px 10px); } .add-line .tick > i { border: 1.5px dashed var(--line-strong); } .add-line .tick .ic { opacity: 1; width: 14px; height: 14px; color: var(--accent); } .add-line .row-main { font-weight: 600; color: var(--accent); align-content: center; padding-block: 12px; }
 .thread-tip { padding: 0 0 16px; color: var(--muted); }
 @media (max-width: 719px) {
   .expenses button, .settle li { flex-wrap: wrap; } .expenses .grow, .settle li > span:first-child { flex: 1 1 8.5rem; } .expenses button > b, .settle li > :last-child { margin-left: auto; }
@@ -243,7 +245,7 @@ i.tick > i { margin-top: 12px; } .tick:active > i { scale: .84; transition-durat
 .writer label { position: relative; cursor: pointer; overflow: hidden; } .writer input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .writer label:focus-within { outline: 3px solid var(--rust); }
 .writer { --rs: 16px; } .writer .send { background: var(--green); color: var(--on-green); border-radius: var(--rs); } .mic.is-on { background: var(--rust); color: var(--card); animation: listen 1.200s ease-in-out infinite; } @keyframes listen { 50% { opacity: .6; } }
 .log-hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 8px 8px; font-size: var(--t2); } .log-hint:empty { display: none; } .log-hint > span { display: flex; gap: 8px; min-width: 0; } .log-hint .link { white-space: nowrap; min-height: 44px; }
-[data-view="today"]:has(.writer) #view { padding-bottom: calc(var(--bottom) + 112px); } [data-view="today"]:has(.writer) .toast { bottom: calc(var(--bottom) + 78px); }
+[data-view="today"]:has(.writer) #view:not(:has(.page-hero)) { padding-bottom: calc(var(--bottom) + 112px); } [data-view="today"]:has(.writer) .toast { bottom: calc(var(--bottom) + 78px); }
 body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .writer { bottom: var(--gap-bar); } body:has(.writer)::after { height: calc(var(--bottom) + 88px) !important; background: linear-gradient(to top, var(--paper) 88px, transparent) !important; } body:has(#logLine:focus)::after { height: 72px !important; }
 .page-shot { width: 100%; border: 1px solid var(--line); }
 .ticket { display: grid; gap: 4px; width: 100%; padding: 12px 16px; margin-bottom: 8px; border: 1px dashed var(--line-strong); border-radius: var(--rs); } .ticket b { font-weight: 600; } .ticket code { color: var(--accent); }
@@ -253,7 +255,7 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
 
 /* ---------------------------------------------------------------- plan */
 .plan { display: grid; gap: 24px; } .plan > section { display: grid; gap: 16px; min-width: 0; align-content: start; } .plan-map { display: none; }
-.plan > section > .log-head { margin: 0; } .plan > section > .btn { justify-self: start; }
+.plan > section > .log-head { margin: 0; }
 /* One pencil line from the first picture to the last. The numbers match the map. */
 .stops { --t: 3.5rem; --n: 56px; } .stops > li { position: relative; }
 .stops > li:not(:last-child)::before { content: ""; position: absolute; left: calc(var(--t) + var(--n) / 2 - 1px); top: 24px; bottom: -24px; width: 2px; background: repeating-linear-gradient(var(--line-strong) 0 4px, transparent 4px 10px); } .stops > li:not(:last-child):has(.is-been):has(+ li .is-been)::before { background: var(--pen); } .stops > li:has(.is-bad)::before { background: var(--bad); }
@@ -411,7 +413,7 @@ body:has(#logLine:focus) .bottom { display: none; } body:has(#logLine:focus) .wr
   .tabs { display: flex; gap: 2px; margin-left: auto; } .tabs button { padding: 8px 12px; min-height: 44px; font-weight: 500; font-size: var(--t3); color: var(--muted); border-radius: var(--rs); } .tabs button:hover { color: var(--ink); } .tabs [aria-current] { color: var(--accent); font-weight: 700; box-shadow: inset 0 -3px var(--accent); border-radius: 0; }
   .top .trip-select { margin: 0; flex: 0 1 260px; } .sync span { display: none; }
   .top:has(.trip-select[hidden]) .sync { margin-left: 0; }
-  .writer { position: sticky; bottom: 16px; } body:has(#logLine:focus) .writer { bottom: 16px; } [data-view="today"]:has(.writer) #view { padding-bottom: 40px; } .thread { --t: 4.5rem; --n: 48px; }
+  .writer { position: sticky; bottom: 16px; } body:has(#logLine:focus) .writer { bottom: 16px; } [data-view="today"]:has(.writer) #view:not(:has(.page-hero)) { padding-bottom: 40px; } .thread { --t: 4.5rem; --n: 48px; }
   .cols { grid-template-columns: 1fr 1fr; gap: 24px; } .cols.wide-left { grid-template-columns: 1.700fr 1fr; }
   .plan { grid-template-columns: minmax(0, 1.250fr) minmax(0, 1fr); gap: 32px; } .plan-map { display: block; } .plan-map .map { position: sticky; top: 150px; height: calc(100dvh - 180px); }
   .map-layout { grid-template-columns: minmax(0, 1fr) 360px; } .map-wrap { position: sticky; top: 150px; height: calc(100dvh - 180px); }

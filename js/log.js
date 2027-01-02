@@ -21,7 +21,7 @@ function renderToday(view, trip) {
   const tickets = trip.travelWallet.filter(w => w.dayId === day.id || (!w.dayId && w.date === r.iso));
   view.innerHTML = h`${dayTabs(trip, i, "log-day")}
     ${logHero(trip, r, i, over)}
-    <div class="log-sheet">${over && i === 0 ? tripTotals(trip) : ""}
+    <div class="page-sheet">${over && i === 0 ? tripTotals(trip) : ""}
       <header class="log-head">${r.isToday ? h`<h1>${day.title}</h1>` : h`<h2>${r.isPast ? "What happened" : "The plan"}</h2>`}<p>${r.isToday ? "Day " + (i + 1) + " of " + trip.days.length : plural(r.rows.length, "place")}</p></header>
       <div class="cols wide-left"><div>
         <section class="thread" aria-label="Log of day ${i + 1}">
@@ -51,7 +51,6 @@ function nextWords(r) {
 /** The top of the page says one thing: where you are, where you go next, or which day this is. Below it one solid button, always the right one, and three quiet ones. */
 function logHero(trip, r, i, over) {
   const { current, next } = r, at = r.isToday && (current || next), day = trip.days[i], date = FW.formatDate(r.iso, { weekday: "long", day: "numeric", month: "long" });
-  const tile = (act, ic, label, extra = "", title = label) => h`<button type="button" class="tile" data-act="${act}" ${raw(extra)} aria-label="${title}"><i>${icon(ic)}</i><span>${label}</span></button>`;
   const stop = s => 'data-stop="' + escapeHtml(s.id) + '"', way = s => h`<a class="tile" href="${FW.directionsUrl(null, s, "transit")}" target="_blank" rel="noopener" aria-label="Directions to ${s.name}"><i>${icon("navigation")}</i><span>Directions</span></a>`;
   const shot = h`<label class="tile"><i>${icon("camera")}</i><span>Photo</span><input type="file" accept="image/*" multiple data-change="log-photo" aria-label="Add photos"></label>`, cost = tile("add-expense", "wallet", "Expense", "", "Add expense"), share = tile("log-share", "share-2", "Share", "", "Share this page"), wallet = tile("wallet", "ticket", "Wallet"), add = tile("add-stop", "plus", "Add place", 'data-day="' + i + '"');
   const findable = navigator.geolocation && r.rows.filter(x => FW.hasCoords(x.stop)).length > 1;
@@ -63,7 +62,7 @@ function logHero(trip, r, i, over) {
   const words = at ? current ? next && h`Then <b>${next.stop.name}</b>, ${FW.formatTime(next.start)}. ${nextWords(r)}` : nextWords(r) : r.isToday ? first ? h`Tomorrow starts at ${FW.formatTime(first.start)}: ${first.stop.name}` : "Write down how it went while you still remember." : date;
   const late = r.isToday && r.behind >= 10, move = late && FW.catchUpTimes(r).length > 0;
   const code = at ? trip.travelWallet.filter(w => w.stopId === at.stop.id).map(ticketButton) : "";
-  return h`<section class="log-hero"><div><p class="kick">${at ? current ? "Here since " + FW.formatTime(current.arrived) : "Next, planned at " + FW.formatTime(next.start) : r.isToday ? date : "Day " + (i + 1) + " of " + trip.days.length}</p>${big}<p class="words">${words}</p>
+  return h`<section class="page-hero"><div><p class="kick">${at ? current ? "Here since " + FW.formatTime(current.arrived) : "Next, planned at " + FW.formatTime(next.start) : r.isToday ? date : "Day " + (i + 1) + " of " + trip.days.length}</p>${big}<p class="words">${words}</p>
     <p class="pills">${move ? h`<button type="button" class="pill" data-act="log-catch-up">${icon("clock")} ${howLate(r.behind)}. Move the rest</button>` : late ? h`<span class="pill">${howLate(r.behind)}</span>` : r.isToday && r.last && next && next.est !== null && h`<span class="pill">On time</span>`}${weatherChip(trip, i)}</p>
     <div class="tiles">${tiles}</div>${code}</div></section>`;
 }

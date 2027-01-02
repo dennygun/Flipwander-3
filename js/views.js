@@ -188,23 +188,27 @@ on({ "go-day": el => go({ activeView: "edit", activeDayIndex: Number(el.dataset.
 
 // ------------------------------------------------------------------ plan
 const ISSUES = { order: "The next stop starts earlier than this one", late: "Too tight for the next stop" };
+/** One of the buttons at the top of the Log and the Plan: a picture on a tile with one word under it. */
+const tile = (act, ic, label, extra = "", title = label) => h`<button type="button" class="tile" data-act="${act}" ${raw(extra)} aria-label="${title}"><i>${icon(ic)}</i><span>${label}</span></button>`;
 function renderPlan(view, trip) {
-  const i = selectedDay(), day = trip.days[i], rows = FW.daySchedule(day.stops), total = FW.dayTotals(day.stops), issues = rows.filter(r => r.issue).length;
-  const cost = day.stops.reduce((n, s) => n + s.cost, 0);
-  const leg = r => { const next = rows[rows.indexOf(r) + 1]; return next ? h`<button type="button" class="leg ${r.issue ? "is-bad" : ""}" data-act="leg" data-stop="${r.stop.id}">${icon(MODES[r.stop.transitModeToNext].icon)}<span>${r.leg ? h`${FW.formatDuration(r.leg.minutes)}${r.leg.km > 0 && h` · ${r.leg.km} km`} · ${r.leg.label}` : "Travel time unknown"}</span>${r.issue ? h`<em>${icon("triangle-alert")} ${r.issue === "late" ? "Arrive " + FW.formatDuration(-r.slack) + " late" : ISSUES[r.issue]}</em>` : r.slack >= 45 ? h`<small>${FW.formatDuration(r.slack)} free</small>` : ""}</button>` : ""; };
+  const i = selectedDay(), day = trip.days[i], rows = FW.daySchedule(day.stops), total = FW.dayTotals(day.stops), issues = rows.filter(r => r.issue).length, iso = FW.dayIso(trip, i);
+  const cost = day.stops.reduce((n, s) => n + s.cost, 0), been = s => Boolean(s.arrived || s.visited);
+  const leg = (r, next) => next && h`<button type="button" class="leg ${r.issue ? "is-bad" : ""}" data-act="leg" data-stop="${r.stop.id}">${icon(MODES[r.stop.transitModeToNext].icon)}<span>${r.leg ? h`${FW.formatDuration(r.leg.minutes)}${r.leg.km > 0 && h` · ${r.leg.km} km`} · ${r.leg.label}` : "Travel time unknown"}</span>${r.issue ? h`<em>${icon("triangle-alert")} ${r.issue === "late" ? "Arrive " + FW.formatDuration(-r.slack) + " late" : ISSUES[r.issue]}</em>` : r.slack >= 45 ? h`<small>${FW.formatDuration(r.slack)} free</small>` : ""}</button>`;
+  const add = tile("add-stop", "plus", "Add", 'data-day="' + i + '"', "Add a place"), fix = tile("retime", "clock", "Fix times"), more = tile("day-menu", "ellipsis", "More", "", "Day options");
+  const shorten = tile("optimize", "route", "Shorten", "", "Shorten the route"), way = h`<a class="tile" href="${FW.dayRouteUrl(day.stops)}" target="_blank" rel="noopener" aria-label="Day route in Google Maps"><i>${icon("navigation")}</i><span>Directions</span></a>`;
+  const tiles = issues ? [fix, add, way, more] : rows.length > 1 ? [add, shorten, way, more] : [add, more];
   view.innerHTML = h`${dayTabs(trip, i, "plan-day")}
-    <div class="plan"><section>
-      <header class="day-head"><div><p class="eyebrow">Day ${i + 1}${FW.dayIso(trip, i) && " · " + FW.formatDate(FW.dayIso(trip, i), { weekday: "long", day: "numeric", month: "long" })}</p><h1>${day.title}</h1>${day.editorialNote && h`<p class="muted">${day.editorialNote}</p>`}
-        <p class="facts">${weatherChip(trip, i)}<span>${plural(day.stops.length, "place")}</span>${total.minutes > 0 && h`<span>${FW.formatDuration(total.minutes)} travelling, ${total.km} km</span>`}${cost > 0 && h`<span>${money(trip, cost)}</span>`}</p></div>
-        <button type="button" class="icon-btn" data-act="day-menu" aria-label="Day options">${icon("ellipsis")}</button></header>
-      ${issues > 0 && h`<div class="notice">${icon("triangle-alert")}<p><b>${issues === 1 ? "One timing clash" : issues + " timing clashes"}.</b> Some stops start before you can get there.</p><button type="button" class="btn small" data-act="retime">Fix times</button></div>`}
-      ${rows.length ? h`<ol class="stops" id="stops">${rows.map((r, n) => h`<li data-id="${r.stop.id}"><article class="stop"><time><b>${FW.formatTime(r.start)}</b><span>${FW.formatDuration(r.stop.durationMin).replace(/(\d) /g, "$1\u00a0")}</span></time>
-          <button type="button" class="stop-main" data-act="open-stop" data-stop="${r.stop.id}">${photo(stopPhoto(r.stop), r.stop.category)}<span><b>${r.stop.name}</b><small>${r.stop.category}${r.stop.cost > 0 && " · " + money(trip, r.stop.cost)}${!FW.hasCoords(r.stop) && h` · <i>not on the map</i>`}</small>${r.stop.notes && h`<span class="note">${r.stop.notes}</span>`}</span></button>
-          <span class="stop-tools"><button type="button" class="icon-btn" data-act="stop-menu" data-stop="${r.stop.id}" aria-label="Options for ${r.stop.name}">${icon("ellipsis")}</button><button type="button" class="icon-btn grip" data-grip aria-label="Move ${r.stop.name}, use the arrow keys">${icon("grip-vertical")}</button></span></article>${leg(r)}</li>`)}</ol>`
-        : h`<div class="empty">${icon("map-pin-plus")}<h2>A blank page</h2><p>Add the first place for this day.</p></div>`}
-      <button type="button" class="add-row" data-act="add-stop" data-day="${i}">${icon("plus")} Add a place</button>
-      ${rows.length > 1 && h`<div class="btn-row"><button type="button" class="btn small" data-act="optimize">${icon("route")} Shorten the route</button><button type="button" class="btn small" data-act="retime">${icon("clock")} Fix times</button><a class="btn small" href="${FW.dayRouteUrl(day.stops)}" target="_blank" rel="noopener">${icon("external-link")} Day route in Google Maps</a></div>`}
-    </section><aside class="plan-map"><div id="map" class="map"></div></aside></div>`.s;
+    <section class="page-hero"><div><p class="kick">Day ${i + 1} of ${trip.days.length}${iso && ", " + FW.formatDate(iso, { weekday: "long", day: "numeric", month: "long" })}</p><h1>${day.title}</h1>${day.editorialNote && h`<p class="words">${day.editorialNote}</p>`}
+      <p class="pills">${issues > 0 && h`<span class="pill">${icon("triangle-alert")} ${plural(issues, "place")} too tight</span>`}${weatherChip(trip, i)}${total.minutes > 0 && h`<span class="pill">${FW.formatDuration(total.minutes)} travelling</span>`}</p>
+      <div class="tiles">${tiles}</div></div></section>
+    <div class="page-sheet"><div class="plan"><section>
+      <header class="log-head"><h2>${rows.length ? FW.formatTime(rows[0].start) + " to " + FW.formatTime(rows[rows.length - 1].end) : "A blank page"}</h2><p>${rows.length ? h`${plural(rows.length, "place")}${cost > 0 && ", " + money(trip, cost)}` : "No places yet"}</p></header>
+      ${rows.length > 0 && h`<ol class="stops" id="stops">${rows.map((r, n) => h`<li data-id="${r.stop.id}"><article class="stop ${been(r.stop) ? "is-been" : ""}"><time><b>${FW.formatTime(r.start)}</b><span>${FW.formatDuration(r.stop.durationMin).replace(/(\d) /g, "$1\u00a0")}</span></time>
+          <button type="button" class="stop-main" data-act="open-stop" data-stop="${r.stop.id}"><span class="stop-pic">${photo(stopPhoto(r.stop), r.stop.category)}<i class="nth">${been(r.stop) ? icon("check") : n + 1}</i></span><span><b>${r.stop.name}</b><small>${r.stop.category}${r.stop.cost > 0 && " · " + money(trip, r.stop.cost)}${!FW.hasCoords(r.stop) && h` · <i>not on the map</i>`}</small>${r.stop.notes && h`<span class="note">${r.stop.notes}</span>`}</span></button>
+          <button type="button" class="icon-btn grip" data-grip data-act="stop-menu" data-stop="${r.stop.id}" aria-label="Options for ${r.stop.name}. Drag, or use the arrow keys, to move it">${icon("grip-vertical")}</button></article>${leg(r, rows[n + 1])}</li>`)}</ol>`}
+      <button type="button" class="add-row ${rows.length ? "" : "is-first"}" data-act="add-stop" data-day="${i}"><i>${icon("plus")}</i><span>${rows.length ? "Add a place" : "Add the first place"}</span></button>
+      ${issues > 0 ? h`<button type="button" class="btn small" data-act="optimize">${icon("route")} Shorten the route</button>` : rows.length > 1 && h`<button type="button" class="btn small" data-act="retime">${icon("clock")} Fix times</button>`}
+    </section><aside class="plan-map"><div id="map" class="map"></div></aside></div></div>`.s;
   revealTab(view);
   makeSortable($("#stops"), ids => {
     const d = activeTrip().days[i], old = d.stops, next = ids.map(id => old.find(s => s.id === id));
@@ -227,15 +231,21 @@ function makeSortable(list, onDone) {
     onDone(order);
     const again = $('#stops > li[data-id="' + CSS.escape(id) + '"] [data-grip]'); if (again) again.focus();
   });
+  // One handle does both: a tap opens the options, a drag moves the place.
   list.addEventListener("pointerdown", e => {
     const grip = e.target.closest("[data-grip]");
     if (!grip || e.button) return;
-    e.preventDefault();
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const stop = () => { grip.removeEventListener("pointermove", wait); grip.removeEventListener("pointerup", stop); grip.removeEventListener("pointercancel", stop); };
+    const wait = ev => { if (Math.abs(ev.clientY - e.clientY) > 5) { stop(); addEventListener("click", swallow, { capture: true, once: true }); lift(grip, e, ev); } };
+    grip.addEventListener("pointermove", wait); grip.addEventListener("pointerup", stop); grip.addEventListener("pointercancel", stop);
+  });
+  const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+  const lift = (grip, e, first) => {
     const li = grip.closest("li");
     let y = e.clientY, scroll = 0;
     const top = () => li.getBoundingClientRect().top - (Number(li.dataset.dy) || 0);
     let grab = y - top();
-    grip.setPointerCapture(e.pointerId);
     list.classList.add("is-dragging"); li.classList.add("is-lifted");
     const slides = new Map(), slide = (el, change) => {
       const was = el.getBoundingClientRect().top;
@@ -263,13 +273,15 @@ function makeSortable(list, onDone) {
       clearInterval(tick);
       grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", end); grip.removeEventListener("pointercancel", end);
       list.classList.remove("is-dragging"); li.classList.remove("is-lifted"); li.style.transform = ""; delete li.dataset.dy;
+      setTimeout(() => removeEventListener("click", swallow, true)); // No click follows when the finger lets go elsewhere.
       onDone(ids()); thud();
       // The order is saved at once. The card then settles from where the finger left it.
       const landed = $('#stops > li[data-id="' + CSS.escape(id) + '"]');
       if (landed && dy && !calmMotion()) { const s = Motion.spring(dy, d => { landed.style.transform = d ? "translateY(" + d.toFixed(1) + "px)" : ""; }); s.set(dy); s.to(0, { velocity: v, damping: Math.abs(v) > 100 ? .8 : 1, response: .3 }); }
     };
     grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
-  });
+    move(first);
+  };
 }
 on({
   "plan-day": el => go({ activeDayIndex: Number(el.dataset.day) }, { scroll: false, replace: true }),
